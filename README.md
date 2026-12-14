@@ -1,0 +1,35 @@
+# Harpy Editor+
+
+A Geode mod for Geometry Dash's level editor that adds drawing tools, Google Fonts text baking, and an Image/GIF-to-triangles importer inside a Build tab.
+
+> Inspired by [Allium](https://github.com/altalk23/Allium) by alk.
+
+## Features
+
+- **Drawing Tools**: Freehand **Brush**, **Line**, smooth **Curve**, **Lasso** fill, **Polygon** fill, **Ellipse / Circle**, **Eraser**, **Eyedropper**, and **Mirror** symmetry (`Alt` = grid snap, `Shift` = axis/circle snap).
+- **Text to Polygons**: Search and download fonts directly from Google Fonts and bake text into grouped GD triangles.
+- **Image & GIF Importer**: Import PNG, JPEG, BMP, and animated GIFs with **Cutout** background removal, an interactive **Edit Mask** (Magic Wand) editor, live **Tolerance** adjustment, and **5k / 12k / Opt (450–750)** object limits.
+
+## Requirements
+
+- [Geode](https://geode-sdk.org/) `6.0.0` (GD `2.2091`)
+- [Editor Tab API](https://github.com/Alphalaneous/EditorTab-API) `>= 3.0.0`
+
+## Building
+
+```sh
+geode build
+```
+
+Or with CMake:
+
+```sh
+cmake --build build
+```
+
+## Credits & Licences
+
+- **Mod code**: MIT ([LICENSE](LICENSE))
+- **Object baking math**: Adapted from [Allium](https://github.com/altalk23/Allium) (Boost Software License 1.0)
+- **Libraries**: `stb_image.h` & `stb_truetype.h` (public domain / MIT), `earcut.hpp` (ISC)
+- **Icons**: [Google Material Symbols](https://fonts.google.com/icons) (Apache 2.0)

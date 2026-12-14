@@ -1,0 +1,159 @@
+{
+	"geode": "6.0.0",
+	"gd": {
+		"win": "2.2091",
+		"android": "2.2091",
+		"mac": "2.2091",
+		"ios": "2.2091"
+	},
+	"id": "itzapril28.harpy.editor",
+	"name": "Harpy Editor+",
+	"version": "v0.1.0",
+	"developer": "ItzApril28",
+	"description": "Draw freehand strokes and filled polygons in the editor, and import any frame of a GIF as polygon objects. Lives in a Build tab.",
+	"tags": [
+		"editor",
+		"utility",
+		"enhancement"
+	],
+	"dependencies": {
+		"alphalaneous.editortab_api": {
+			"required": true,
+			"version": ">=3.0.0"
+		}
+	},
+	"resources": {
+		"files": [
+			"logo.png",
+			"resources/icons/brush.png",
+			"resources/icons/line.png",
+			"resources/icons/curve.png",
+			"resources/icons/lasso.png",
+			"resources/icons/polygon.png",
+			"resources/icons/ellipse.png",
+			"resources/icons/eraser.png",
+			"resources/icons/eyedropper.png",
+			"resources/icons/mirror.png",
+			"resources/icons/text.png",
+			"resources/icons/finish.png",
+			"resources/icons/image.png",
+			"resources/icons/select.png",
+			"resources/icons/help.png",
+			"resources/icons/settings.png"
+		]
+	},
+	"settings": {
+		"brush-header": {
+			"type": "title",
+			"name": "Brush"
+		},
+		"brush-width": {
+			"type": "float",
+			"default": 5.0,
+			"min": 0.5,
+			"max": 80.0,
+			"name": "Brush Width",
+			"description": "Thickness of freehand strokes, in level units."
+		},
+		"brush-color-id": {
+			"type": "int",
+			"default": 1011,
+			"min": 1,
+			"max": 1020,
+			"name": "Colour Channel",
+			"description": "The colour channel used by strokes, polygons, and imported GIF frames."
+		},
+		"gif-header": {
+			"type": "title",
+			"name": "Image / GIF Import"
+		},
+		"import-width": {
+			"type": "float",
+			"default": 300.0,
+			"min": 30.0,
+			"max": 2000.0,
+			"name": "Import Width",
+			"description": "How wide the imported GIF frame should be, in level units (30 units = 1 block)."
+		},
+		"import-detail": {
+			"type": "int",
+			"default": 384,
+			"min": 96,
+			"max": 768,
+			"name": "Import Detail",
+			"description": "Longest side, in pixels, that the image is traced at. Higher keeps more of the image but creates more objects."
+		},
+		"import-colors": {
+			"type": "int",
+			"default": 36,
+			"min": 2,
+			"max": 64,
+			"name": "Colour Count",
+			"description": "Maximum number of flat colours the imported image is reduced to. More colours follow gradients and shading better."
+		},
+		"import-overlap": {
+			"type": "float",
+			"default": 0.45,
+			"min": 0.0,
+			"max": 4.0,
+			"name": "Seam Overlap",
+			"description": "How far each baked piece is expanded, in level units, so neighbouring objects overlap. Raise it if background cracks show between pieces; lower it if small details grow too fat."
+		},
+		"import-shapes": {
+			"type": "bool",
+			"default": false,
+			"name": "Shape Fitting",
+			"description": "Bake round blobs as circle objects and long thin ink as stroked lines instead of forcing every feature through the triangle fill."
+		},
+		"import-outline": {
+			"type": "bool",
+			"default": false,
+			"name": "Outline Subject",
+			"description": "Extra bold black stroke around the isolated subject's silhouette. Off by default because the traced ink already supplies the outline; turn on for a thick sticker-style border."
+		},
+		"import-simplify": {
+			"type": "float",
+			"default": 0.75,
+			"min": 0.0,
+			"max": 10.0,
+			"name": "Simplify",
+			"description": "Contour simplification in source pixels. Higher values create fewer, smoother objects."
+		},
+		"import-alpha-threshold": {
+			"type": "int",
+			"default": 128,
+			"min": 1,
+			"max": 254,
+			"name": "Alpha Threshold",
+			"description": "Pixels with alpha below this value are treated as empty. Only used for frames with transparency."
+		},
+		"import-color-tolerance": {
+			"type": "int",
+			"default": 24,
+			"min": 1,
+			"max": 255,
+			"name": "Background Tolerance",
+			"description": "Colour distance used by the Cutout button and by single-colour masking. Lower values preserve more subject detail."
+		},
+		"import-max-objects": {
+			"type": "int",
+			"default": 5000,
+			"min": 5000,
+			"max": 12000,
+			"name": "Object Limit",
+			"description": "Maximum number of objects created per import (5,000 to 12,000)."
+		},
+		"import-smart-optimize": {
+			"type": "bool",
+			"default": false,
+			"name": "Smart Optimize (450-750)",
+			"description": "Automatically tunes detail, simplification, and colours so the imported frame uses roughly 450-750 triangle objects."
+		},
+		"import-invert": {
+			"type": "bool",
+			"default": false,
+			"name": "Invert Mask",
+			"description": "Fill the background instead of the drawing. Useful for dark shapes on a light background."
+		}
+	}
+}

@@ -1,0 +1,735 @@
+#include "TextImportPopup.hpp"
+
+#include "../geom/Geometry.hpp"
+#include "../geom/Types.hpp"
+
+#define STB_TRUETYPE_IMPLEMENTATION
+#include <stb_truetype.h>
+
+#include <Geode/utils/async.hpp>
+#include <Geode/utils/file.hpp>
+#include <Geode/utils/web.hpp>
+#include <matjson.hpp>
+
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <filesystem>
+
+using namespace geode::prelude;
+
+namespace dt {
+namespace {
+
+std::vector<std::string> const kDefaultPopularFonts = {
+    "Roboto",      "Montserrat",       "Bangers",   "Fredoka",
+    "Orbitron",    "Press Start 2P",   "Pacifico",  "Lobster",
+    "Anton",       "Permanent Marker", "Comfortaa", "Oswald",
+};
+
+std::string urlEncode(std::string const &value) {
+  static constexpr char kHex[] = "0123456789ABCDEF";
+  std::string out;
+  out.reserve(value.size() * 2);
+  for (unsigned char c : value) {
+    if (std::isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') {
+      out.push_back(static_cast<char>(c));
+    } else if (c == ' ') {
+      out.push_back('+');
+    } else {
+      out.push_back('%');
+      out.push_back(kHex[(c >> 4) & 0xF]);
+      out.push_back(kHex[c & 0xF]);
+    }
+  }
+  return out;
+}
+
+std::string sanitizeFilename(std::string const &name) {
+  std::string out;
+  out.reserve(name.size());
+  for (unsigned char c : name) {
+    if (std::isalnum(c) || c == '-' || c == '_') {
+      out.push_back(static_cast<char>(c));
+    } else if (c == ' ') {
+      out.push_back('_');
+    }
+  }
+  return out.empty() ? "font" : out;
+}
+
+std::string toLowerCopy(std::string s) {
+  std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) {
+    return static_cast<char>(std::tolower(c));
+  });
+  return s;
+}
+
+double ringSignedArea(std::vector<Vec2> const &ring) {
+  double sum = 0.0;
+  for (size_t i = 0; i < ring.size(); ++i) {
+    auto const &a = ring[i];
+    auto const &b = ring[(i + 1) % ring.size()];
+    sum += a.cross(b);
+  }
+  return sum * 0.5;
+}
+
+bool pointInRing(Vec2 const &pt, std::vector<Vec2> const &ring) {
+  bool inside = false;
+  for (size_t i = 0, j = ring.size() - 1; i < ring.size(); j = i++) {
+    auto const &a = ring[i];
+    auto const &b = ring[j];
+    bool const intersect = ((a.y > pt.y) != (b.y > pt.y)) &&
+                           (pt.x < (b.x - a.x) * (pt.y - a.y) /
+                                           ((b.y - a.y) + 1e-12) +
+                                       a.x);
+    if (intersect)
+      inside = !inside;
+  }
+  return inside;
+}
+
+double pointToSegmentDist(Vec2 const &p, Vec2 const &a, Vec2 const &b) {
+  Vec2 const ab = b - a;
+  double const lenSq = ab.lengthSq();
+  if (lenSq < 1e-12)
+    return p.distanceTo(a);
+  double const t = std::clamp((p - a).dot(ab) / lenSq, 0.0, 1.0);
+  return p.distanceTo(a + ab * t);
+}
+
+void flattenQuadBezier(Vec2 p0, Vec2 c, Vec2 p1, double tol,
+                       std::vector<Vec2> &out, int depth = 0) {
+  if (depth >= 4 || pointToSegmentDist(c, p0, p1) <= tol) {
+    out.push_back(p1);
+    return;
+  }
+  Vec2 const q0 = (p0 + c) * 0.5;
+  Vec2 const q1 = (c + p1) * 0.5;
+  Vec2 const mid = (q0 + q1) * 0.5;
+  flattenQuadBezier(p0, q0, mid, tol, out, depth + 1);
+  flattenQuadBezier(mid, q1, p1, tol, out, depth + 1);
+}
+
+void flattenCubicBezier(Vec2 p0, Vec2 c1, Vec2 c2, Vec2 p1, double tol,
+                        std::vector<Vec2> &out, int depth = 0) {
+  double const d1 = pointToSegmentDist(c1, p0, p1);
+  double const d2 = pointToSegmentDist(c2, p0, p1);
+  if (depth >= 4 || std::max(d1, d2) <= tol) {
+    out.push_back(p1);
+    return;
+  }
+  Vec2 const q0 = (p0 + c1) * 0.5;
+  Vec2 const q1 = (c1 + c2) * 0.5;
+  Vec2 const q2 = (c2 + p1) * 0.5;
+  Vec2 const r0 = (q0 + q1) * 0.5;
+  Vec2 const r1 = (q1 + q2) * 0.5;
+  Vec2 const mid = (r0 + r1) * 0.5;
+  flattenCubicBezier(p0, q0, r0, mid, tol, out, depth + 1);
+  flattenCubicBezier(mid, r1, q2, p1, tol, out, depth + 1);
+}
+
+std::vector<Vec2> simplifyRingRDP(std::vector<Vec2> const &ring, double eps) {
+  if (ring.size() <= 4)
+    return ring;
+  std::vector<char> keep(ring.size(), 0);
+  keep.front() = 1;
+  keep.back() = 1;
+  struct Span {
+    size_t a, b;
+  };
+  std::vector<Span> stack{{0, ring.size() - 1}};
+  while (!stack.empty()) {
+    auto [a, b] = stack.back();
+    stack.pop_back();
+    if (b <= a + 1)
+      continue;
+    double best = -1.0;
+    size_t bestIdx = a;
+    for (size_t i = a + 1; i < b; ++i) {
+      double const d = pointToSegmentDist(ring[i], ring[a], ring[b]);
+      if (d > best) {
+        best = d;
+        bestIdx = i;
+      }
+    }
+    if (best > eps) {
+      keep[bestIdx] = 1;
+      stack.push_back({a, bestIdx});
+      stack.push_back({bestIdx, b});
+    }
+  }
+  std::vector<Vec2> out;
+  out.reserve(ring.size());
+  for (size_t i = 0; i < ring.size(); ++i) {
+    if (keep[i])
+      out.push_back(ring[i]);
+  }
+  return out;
+}
+
+std::vector<Polygon> glyphToPolygons(stbtt_fontinfo const &font, int codepoint,
+                                     double scale, Vec2 offset,
+                                     double flatnessTol) {
+  stbtt_vertex *vertices = nullptr;
+  int const numVerts = stbtt_GetCodepointShape(&font, codepoint, &vertices);
+  if (numVerts <= 0 || !vertices)
+    return {};
+
+  std::vector<std::vector<Vec2>> rings;
+  std::vector<Vec2> current;
+  Vec2 curPos{};
+
+  auto pushPoint = [&](Vec2 p) {
+    if (current.empty() || current.back().distanceTo(p) > 0.08) {
+      current.push_back(p);
+    }
+  };
+
+  auto flushRing = [&]() {
+    if (current.size() >= 3) {
+      if (current.front().distanceTo(current.back()) <= 0.08)
+        current.pop_back();
+      auto simplified = simplifyRingRDP(current, flatnessTol * 0.85);
+      if (simplified.size() >= 3)
+        rings.push_back(std::move(simplified));
+    }
+    current.clear();
+  };
+
+  for (int i = 0; i < numVerts; ++i) {
+    stbtt_vertex const &v = vertices[i];
+    Vec2 const p{offset.x + v.x * scale, offset.y + v.y * scale};
+    switch (v.type) {
+    case STBTT_vmove:
+      flushRing();
+      curPos = p;
+      pushPoint(p);
+      break;
+    case STBTT_vline:
+      curPos = p;
+      pushPoint(p);
+      break;
+    case STBTT_vcurve: {
+      Vec2 const c{offset.x + v.cx * scale, offset.y + v.cy * scale};
+      std::vector<Vec2> pts;
+      flattenQuadBezier(curPos, c, p, flatnessTol, pts);
+      for (auto const &pt : pts)
+        pushPoint(pt);
+      curPos = p;
+      break;
+    }
+    case STBTT_vcubic: {
+      Vec2 const c1{offset.x + v.cx * scale, offset.y + v.cy * scale};
+      Vec2 const c2{offset.x + v.cx1 * scale, offset.y + v.cy1 * scale};
+      std::vector<Vec2> pts;
+      flattenCubicBezier(curPos, c1, c2, p, flatnessTol, pts);
+      for (auto const &pt : pts)
+        pushPoint(pt);
+      curPos = p;
+      break;
+    }
+    default:
+      break;
+    }
+  }
+  flushRing();
+  stbtt_FreeShape(&font, vertices);
+
+  if (rings.empty())
+    return {};
+
+  std::vector<double> areas(rings.size(), 0.0);
+  for (size_t i = 0; i < rings.size(); ++i)
+    areas[i] = ringSignedArea(rings[i]);
+
+  std::vector<Polygon> polygons;
+  std::vector<size_t> outerRingIndices;
+  for (size_t i = 0; i < rings.size(); ++i) {
+    // TrueType outer contours wind clockwise (negative signed area in Y-up).
+    if (areas[i] < 0.0) {
+      Polygon poly;
+      poly.outer = rings[i];
+      polygons.push_back(std::move(poly));
+      outerRingIndices.push_back(i);
+    }
+  }
+
+  // Fallback if a font uses opposite winding.
+  if (polygons.empty()) {
+    for (auto &ring : rings) {
+      Polygon poly;
+      poly.outer = std::move(ring);
+      polygons.push_back(std::move(poly));
+    }
+    return polygons;
+  }
+
+  for (size_t i = 0; i < rings.size(); ++i) {
+    if (areas[i] >= 0.0 && !rings[i].empty()) {
+      Vec2 const &sample = rings[i].front();
+      size_t bestOuter = polygons.size();
+      double bestArea = 1e18;
+      for (size_t j = 0; j < polygons.size(); ++j) {
+        double const outerAbs = std::abs(areas[outerRingIndices[j]]);
+        if (outerAbs < bestArea && pointInRing(sample, polygons[j].outer)) {
+          bestArea = outerAbs;
+          bestOuter = j;
+        }
+      }
+      if (bestOuter < polygons.size()) {
+        polygons[bestOuter].holes.push_back(rings[i]);
+      }
+    }
+  }
+
+  return polygons;
+}
+
+std::string extractTtfUrlFromCss(std::string const &css) {
+  size_t pos = 0;
+  while ((pos = css.find("https://", pos)) != std::string::npos) {
+    size_t end = css.find_first_of(")'\"\r\n ", pos);
+    if (end == std::string::npos)
+      end = css.size();
+    std::string candidate = css.substr(pos, end - pos);
+    if (candidate.find(".ttf") != std::string::npos ||
+        candidate.find(".otf") != std::string::npos) {
+      return candidate;
+    }
+    pos = end;
+  }
+  return {};
+}
+
+} // namespace
+
+TextImportPopup *TextImportPopup::create() {
+  auto *ret = new TextImportPopup();
+  if (ret && ret->init()) {
+    ret->autorelease();
+    return ret;
+  }
+  CC_SAFE_DELETE(ret);
+  return nullptr;
+}
+
+bool TextImportPopup::init() {
+  if (!Popup::init(450.f, 325.f))
+    return false;
+
+  this->setTitle("Text to Polygons (Google Fonts)");
+
+  auto const size = m_mainLayer->getContentSize();
+  float const cx = size.width * 0.5f;
+
+  m_textInput = geode::TextInput::create(390.f, "Enter text to bake...", "bigFont.fnt");
+  m_textInput->setString("Hello GD");
+  m_textInput->setPosition({cx, size.height - 56.f});
+  m_mainLayer->addChild(m_textInput);
+
+  m_searchInput = geode::TextInput::create(280.f, "Search Google Fonts...", "bigFont.fnt");
+  m_searchInput->setCallback([this](std::string const &str) {
+    this->onSearchChanged(str);
+  });
+  m_searchInput->setPosition({cx - 55.f, size.height - 96.f});
+  m_mainLayer->addChild(m_searchInput);
+
+  auto *menu = CCMenu::create();
+  menu->setPosition(CCPointZero);
+  m_mainLayer->addChild(menu, 5);
+
+  auto *searchBtnSpr =
+      ButtonSprite::create("Load", "bigFont.fnt", "GJ_button_04.png", 0.45f);
+  auto *searchBtn = CCMenuItemExt::createSpriteExtra(
+      searchBtnSpr, [this](CCObject *) {
+        std::string q = m_searchInput ? m_searchInput->getString() : "";
+        if (!q.empty())
+          this->selectFont(q);
+      });
+  searchBtn->setPosition({cx + 145.f, size.height - 96.f});
+  menu->addChild(searchBtn);
+
+  m_fontMenu = CCMenu::create();
+  m_fontMenu->setPosition(CCPointZero);
+  m_mainLayer->addChild(m_fontMenu, 5);
+
+  auto *prevSpr = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
+  prevSpr->setScale(0.5f);
+  auto *prevBtn = CCMenuItemExt::createSpriteExtra(
+      prevSpr, [this](CCObject *s) { this->onPrevPage(s); });
+  prevBtn->setPosition({cx - 65.f, 92.f});
+  menu->addChild(prevBtn);
+
+  m_pageLabel = CCLabelBMFont::create("Page 1", "goldFont.fnt");
+  m_pageLabel->setScale(0.45f);
+  m_pageLabel->setPosition({cx, 92.f});
+  m_mainLayer->addChild(m_pageLabel);
+
+  auto *nextSpr = CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png");
+  nextSpr->setScale(0.5f);
+  auto *nextBtn = CCMenuItemExt::createSpriteExtra(
+      nextSpr, [this](CCObject *s) { this->onNextPage(s); });
+  nextBtn->setPosition({cx + 65.f, 92.f});
+  menu->addChild(nextBtn);
+
+  m_statusLabel =
+      CCLabelBMFont::create("Pick or search a Google Font", "chatFont.fnt");
+  m_statusLabel->setScale(0.68f);
+  m_statusLabel->setPosition({cx, 66.f});
+  m_mainLayer->addChild(m_statusLabel);
+
+  auto *lessSizeSpr =
+      CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
+  lessSizeSpr->setScale(0.5f);
+  auto *lessSizeBtn = CCMenuItemExt::createSpriteExtra(
+      lessSizeSpr, [this](CCObject *s) { this->onLessSize(s); });
+  lessSizeBtn->setPosition({cx - 175.f, 32.f});
+  menu->addChild(lessSizeBtn);
+
+  m_sizeLabel = CCLabelBMFont::create("Size: 60", "goldFont.fnt");
+  m_sizeLabel->setScale(0.48f);
+  m_sizeLabel->setPosition({cx - 125.f, 32.f});
+  m_mainLayer->addChild(m_sizeLabel);
+
+  auto *moreSizeSpr =
+      CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png");
+  moreSizeSpr->setScale(0.5f);
+  auto *moreSizeBtn = CCMenuItemExt::createSpriteExtra(
+      moreSizeSpr, [this](CCObject *s) { this->onMoreSize(s); });
+  moreSizeBtn->setPosition({cx - 75.f, 32.f});
+  menu->addChild(moreSizeBtn);
+
+  auto *bakeSpr =
+      ButtonSprite::create("Bake Text", "bigFont.fnt", "GJ_button_01.png", 0.55f);
+  auto *bakeBtn = CCMenuItemExt::createSpriteExtra(
+      bakeSpr, [this](CCObject *s) { this->onBake(s); });
+  bakeBtn->setPosition({cx + 48.f, 32.f});
+  menu->addChild(bakeBtn);
+
+  auto *cancelSpr =
+      ButtonSprite::create("Cancel", "bigFont.fnt", "GJ_button_06.png", 0.55f);
+  auto *cancelBtn = CCMenuItemExt::createSpriteExtra(
+      cancelSpr, [this](CCObject *) { this->onClose(nullptr); });
+  cancelBtn->setPosition({cx + 148.f, 32.f});
+  menu->addChild(cancelBtn);
+
+  m_allFamilies = kDefaultPopularFonts;
+  this->updateFilteredFonts("");
+  this->fetchCatalogIfNeeded();
+  this->selectFont("Roboto");
+  return true;
+}
+
+void TextImportPopup::fetchCatalogIfNeeded() {
+  if (m_catalogLoaded || m_catalogLoading)
+    return;
+  m_catalogLoading = true;
+
+  Ref<TextImportPopup> self = this;
+  geode::async::spawn(
+      web::WebRequest()
+          .userAgent("curl/8.0")
+          .get("https://fonts.google.com/metadata/fonts"),
+      [self](web::WebResponse res) {
+        self->m_catalogLoading = false;
+        if (!res.ok())
+          return;
+        auto strRes = res.string();
+        if (!strRes)
+          return;
+        std::string raw = strRes.unwrap();
+        if (raw.rfind(")]}'", 0) == 0) {
+          auto nl = raw.find('\n');
+          if (nl != std::string::npos)
+            raw = raw.substr(nl + 1);
+        }
+        auto parsed = matjson::parse(raw);
+        if (!parsed)
+          return;
+        auto &root = parsed.unwrap();
+        if (!root.contains("familyMetadataList") ||
+            !root["familyMetadataList"].isArray())
+          return;
+
+        std::vector<std::string> families;
+        for (auto const &item : root["familyMetadataList"].asArray().unwrap()) {
+          if (item.contains("family") && item["family"].isString()) {
+            families.push_back(item["family"].asString().unwrap());
+          }
+        }
+        if (!families.empty()) {
+          self->m_allFamilies = std::move(families);
+          self->m_catalogLoaded = true;
+          std::string query =
+              self->m_searchInput ? self->m_searchInput->getString() : "";
+          self->updateFilteredFonts(query);
+        }
+      });
+}
+
+void TextImportPopup::updateFilteredFonts(std::string const &query) {
+  m_filteredFamilies.clear();
+  std::string const qLower = toLowerCopy(query);
+  for (auto const &f : m_allFamilies) {
+    if (qLower.empty() || toLowerCopy(f).find(qLower) != std::string::npos) {
+      m_filteredFamilies.push_back(f);
+      if (m_filteredFamilies.size() >= 120)
+        break;
+    }
+  }
+  m_page = 0;
+  this->refreshFontButtons();
+}
+
+void TextImportPopup::refreshFontButtons() {
+  if (!m_fontMenu)
+    return;
+  m_fontMenu->removeAllChildren();
+
+  constexpr int kPerPage = 6;
+  int const totalPages = std::max(
+      1, static_cast<int>((m_filteredFamilies.size() + kPerPage - 1) / kPerPage));
+  m_page = std::clamp(m_page, 0, totalPages - 1);
+
+  if (m_pageLabel) {
+    m_pageLabel->setString(
+        fmt::format("Page {}/{}", m_page + 1, totalPages).c_str());
+  }
+
+  auto const size = m_mainLayer->getContentSize();
+  float const cx = size.width * 0.5f;
+  int const start = m_page * kPerPage;
+  for (int i = 0; i < kPerPage; ++i) {
+    size_t const idx = static_cast<size_t>(start + i);
+    if (idx >= m_filteredFamilies.size())
+      break;
+    std::string family = m_filteredFamilies[idx];
+    std::string label = family.size() > 16 ? family.substr(0, 14) + ".." : family;
+    bool const selected = (family == m_selectedFamily);
+    auto *spr = ButtonSprite::create(
+        label.c_str(), "bigFont.fnt",
+        selected ? "GJ_button_01.png" : "GJ_button_05.png", 0.36f);
+    auto *btn = CCMenuItemExt::createSpriteExtra(
+        spr, [this, family](CCObject *) { this->selectFont(family); });
+    int const col = i % 2;
+    int const row = i / 2;
+    btn->setPosition({cx + (col == 0 ? -96.f : 96.f),
+                      size.height - 134.f - row * 32.f});
+    m_fontMenu->addChild(btn);
+  }
+}
+
+void TextImportPopup::selectFont(std::string const &family) {
+  m_selectedFamily = family;
+  m_fontData.clear();
+  this->refreshFontButtons();
+
+  auto const fontsDir = Mod::get()->getSaveDir() / "fonts";
+  std::error_code ec;
+  std::filesystem::create_directories(std::filesystem::path(fontsDir.native()),
+                                      ec);
+  auto const cachedPath = fontsDir / (sanitizeFilename(family) + ".ttf");
+
+  if (std::filesystem::exists(std::filesystem::path(cachedPath.native()), ec)) {
+    if (auto bytes = utils::file::readBinary(cachedPath)) {
+      this->loadFontBytes(family, bytes.unwrap());
+      return;
+    }
+  }
+
+  if (m_statusLabel) {
+    m_statusLabel->setString(fmt::format("Downloading {}...", family).c_str());
+  }
+
+  std::string const cssUrl =
+      "https://fonts.googleapis.com/css2?family=" + urlEncode(family);
+  Ref<TextImportPopup> self = this;
+  geode::async::spawn(
+      web::WebRequest().userAgent("curl/8.0").get(cssUrl),
+      [self, family, cachedPath](web::WebResponse res) {
+        if (!res.ok()) {
+          if (self->m_statusLabel)
+            self->m_statusLabel->setString(
+                fmt::format("Font '{}' not found on Google Fonts", family)
+                    .c_str());
+          return;
+        }
+        auto cssRes = res.string();
+        if (!cssRes)
+          return;
+        std::string const ttfUrl = extractTtfUrlFromCss(cssRes.unwrap());
+        if (ttfUrl.empty()) {
+          if (self->m_statusLabel)
+            self->m_statusLabel->setString("No TTF URL found for font.");
+          return;
+        }
+        geode::async::spawn(
+            web::WebRequest().userAgent("curl/8.0").get(ttfUrl),
+            [self, family, cachedPath](web::WebResponse fontRes) {
+              if (!fontRes.ok()) {
+                if (self->m_statusLabel)
+                  self->m_statusLabel->setString("Failed to download TTF.");
+                return;
+              }
+              auto bytes = fontRes.data();
+              (void)utils::file::writeBinary(cachedPath, bytes);
+              self->loadFontBytes(family, std::move(bytes));
+            });
+      });
+}
+
+void TextImportPopup::loadFontBytes(std::string const &family,
+                                    std::vector<std::uint8_t> bytes) {
+  if (bytes.empty())
+    return;
+  stbtt_fontinfo info;
+  if (!stbtt_InitFont(&info, bytes.data(),
+                      stbtt_GetFontOffsetForIndex(bytes.data(), 0))) {
+    if (m_statusLabel)
+      m_statusLabel->setString("Invalid TTF font file.");
+    return;
+  }
+  m_fontData = std::move(bytes);
+  if (m_statusLabel) {
+    m_statusLabel->setString(fmt::format("Font: {} (Ready)", family).c_str());
+  }
+}
+
+void TextImportPopup::onSearchChanged(std::string const &text) {
+  this->updateFilteredFonts(text);
+}
+
+void TextImportPopup::onPrevPage(CCObject *) {
+  if (m_page > 0) {
+    --m_page;
+    this->refreshFontButtons();
+  }
+}
+
+void TextImportPopup::onNextPage(CCObject *) {
+  ++m_page;
+  this->refreshFontButtons();
+}
+
+void TextImportPopup::onLessSize(CCObject *) {
+  m_fontHeight = std::clamp(m_fontHeight - 10.f, 15.f, 240.f);
+  if (m_sizeLabel) {
+    m_sizeLabel->setString(
+        fmt::format("Size: {}", static_cast<int>(m_fontHeight)).c_str());
+  }
+}
+
+void TextImportPopup::onMoreSize(CCObject *) {
+  m_fontHeight = std::clamp(m_fontHeight + 10.f, 15.f, 240.f);
+  if (m_sizeLabel) {
+    m_sizeLabel->setString(
+        fmt::format("Size: {}", static_cast<int>(m_fontHeight)).c_str());
+  }
+}
+
+void TextImportPopup::onBake(CCObject *) {
+  auto *editorLayer = LevelEditorLayer::get();
+  if (!editorLayer || !editorLayer->m_objectLayer) {
+    Notification::create("Open the level editor first.", NotificationIcon::Error)
+        ->show();
+    return;
+  }
+  if (m_fontData.empty()) {
+    Notification::create("Wait for the font to finish downloading.",
+                         NotificationIcon::Warning)
+        ->show();
+    return;
+  }
+  std::string const text = m_textInput ? m_textInput->getString() : "";
+  if (text.empty()) {
+    Notification::create("Enter some text first.", NotificationIcon::Warning)
+        ->show();
+    return;
+  }
+
+  stbtt_fontinfo font;
+  if (!stbtt_InitFont(&font, m_fontData.data(),
+                      stbtt_GetFontOffsetForIndex(m_fontData.data(), 0))) {
+    Notification::create("Could not read font data.", NotificationIcon::Error)
+        ->show();
+    return;
+  }
+
+  int ascent = 0, descent = 0, lineGap = 0;
+  stbtt_GetFontVMetrics(&font, &ascent, &descent, &lineGap);
+  double const denom = std::max(1, ascent - descent);
+  double const scale = static_cast<double>(m_fontHeight) / denom;
+
+  // Measure total width to center text at the editor view center.
+  double totalWidth = 0.0;
+  for (size_t i = 0; i < text.size(); ++i) {
+    int adv = 0, lsb = 0;
+    stbtt_GetCodepointHMetrics(&font, static_cast<unsigned char>(text[i]), &adv,
+                               &lsb);
+    totalWidth += adv * scale;
+    if (i + 1 < text.size()) {
+      totalWidth +=
+          stbtt_GetCodepointKernAdvance(&font,
+                                        static_cast<unsigned char>(text[i]),
+                                        static_cast<unsigned char>(text[i + 1])) *
+          scale;
+    }
+  }
+
+  auto const winSize = CCDirector::get()->getWinSize();
+  auto const origin = editorLayer->m_objectLayer->convertToNodeSpace(
+      {winSize.width * 0.5f, winSize.height * 0.5f});
+
+  int const colorID =
+      static_cast<int>(Mod::get()->getSettingValue<int64_t>("brush-color-id"));
+  auto *created = CCArray::create();
+
+  double cursorX = origin.x - totalWidth * 0.5;
+  double const baselineY = origin.y - (ascent + descent) * 0.5 * scale;
+
+  double const flatnessTol = std::clamp(static_cast<double>(m_fontHeight) * 0.005, 0.2, 0.75);
+  for (size_t i = 0; i < text.size(); ++i) {
+    int const cp = static_cast<unsigned char>(text[i]);
+    auto polys =
+        glyphToPolygons(font, cp, scale, {cursorX, baselineY}, flatnessTol);
+    for (auto const &poly : polys) {
+      if (created->count() >= 12000)
+        break;
+      (void)addFilledPolygon(editorLayer, poly, colorID, created, 12000, 0.14);
+    }
+    int adv = 0, lsb = 0;
+    stbtt_GetCodepointHMetrics(&font, cp, &adv, &lsb);
+    cursorX += adv * scale;
+    if (i + 1 < text.size()) {
+      cursorX += stbtt_GetCodepointKernAdvance(
+                     &font, cp, static_cast<unsigned char>(text[i + 1])) *
+                 scale;
+    }
+  }
+
+  if (created->count() == 0) {
+    Notification::create("No glyph polygons were generated.",
+                         NotificationIcon::Warning)
+        ->show();
+    return;
+  }
+
+  int const textGroup = editorLayer->getNextFreeGroupID({});
+  for (unsigned int i = 0; i < created->count(); ++i) {
+    if (auto *obj = static_cast<GameObject *>(created->objectAtIndex(i))) {
+      if (obj->addToGroup(textGroup) == 1)
+        editorLayer->addToGroup(obj, textGroup, false);
+    }
+  }
+  finalizeObjects(editorLayer, created);
+
+  Notification::create(
+      fmt::format("Baked {} objects ({})", created->count(), m_selectedFamily),
+      NotificationIcon::Success)
+      ->show();
+  this->onClose(nullptr);
+}
+
+} // namespace dt
