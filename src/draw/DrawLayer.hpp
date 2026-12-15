@@ -15,6 +15,7 @@ public:
     enum class Mode {
         None,
         Brush,
+        CustomBrush,
         Line,
         Curve,
         Lasso,
@@ -55,6 +56,7 @@ public:
 private:
     void updatePreview();
     void bakeBrush();
+    void bakeCustomBrush();
     void bakeEllipse();
     void pickColorAt(Vec2 const& point);
     void eraseAt(Vec2 const& point);

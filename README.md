@@ -1,14 +1,15 @@
 # Harpy Editor+
 
-A Geode mod for Geometry Dash's level editor that adds drawing tools, Google Fonts text baking, and an Image/GIF-to-triangles importer inside a Build tab.
+A Geode mod for Geometry Dash's level editor that adds drawing tools, custom object brushes, Google Fonts text baking, and image/GIF-to-triangles importing inside a Build tab.
 
 > Inspired by [Allium](https://github.com/altalk23/Allium) by alk.
 
 ## Features
 
 - **Drawing Tools**: Freehand **Brush**, **Line**, smooth **Curve**, **Lasso** fill, **Polygon** fill, **Ellipse / Circle**, **Eraser**, **Eyedropper**, and **Mirror** symmetry (`Alt` = grid snap, `Shift` = axis/circle snap).
-- **Text to Polygons**: Search and download fonts directly from Google Fonts and bake text into grouped GD triangles.
-- **Image & GIF Importer**: Import PNG, JPEG, BMP, and animated GIFs with **Cutout** background removal, an interactive **Edit Mask** (Magic Wand) editor, live **Tolerance** adjustment, and **5k / 12k / Opt (450–750)** object limits.
+- **Text to Polygons**: Search and download fonts directly from Google Fonts, preview the selected font, and bake text into grouped GD triangles.
+- **Custom Object Brush**: Choose a Geometry Dash object ID, spacing, scale, and angle behavior, then stamp it along a stroke.
+- **Image Importer**: Import PNG, JPEG, BMP, SVG, and animated GIFs with **Cutout** background removal, an interactive **Edit Mask** (Magic Wand) editor, live **Tolerance** adjustment, up to 60 animation frames, and configurable object limits.
 
 ## Requirements
 

@@ -70,13 +70,20 @@ public:
 
     if (!m_sprite) {
       m_sprite = cocos2d::CCSprite::createWithTexture(tex);
-      this->addChild(m_sprite, 1);
+      auto *stencil = cocos2d::CCLayerColor::create(
+          {255, 255, 255, 255}, this->getContentSize().width,
+          this->getContentSize().height);
+      stencil->setPosition(cocos2d::CCPointZero);
+      auto *clip = cocos2d::CCClippingNode::create(stencil);
+      clip->setContentSize(this->getContentSize());
+      clip->setPosition(cocos2d::CCPointZero);
+      clip->addChild(m_sprite, 1);
+      this->addChild(clip, 1);
       fitToView();
     } else {
       m_sprite->setTexture(tex);
-      m_sprite->setTextureRect(
-          cocos2d::CCRectMake(0.f, 0.f, static_cast<float>(m_imgWidth),
-                              static_cast<float>(m_imgHeight)));
+      auto const cs = m_sprite->getContentSize();
+      m_sprite->setTextureRect(cocos2d::CCRectMake(0.f, 0.f, cs.width, cs.height));
     }
     tex->release();
   }
@@ -88,8 +95,9 @@ public:
     if (!m_sprite || m_imgWidth <= 0 || m_imgHeight <= 0)
       return;
     auto const size = this->getContentSize();
-    float const sx = (size.width - 12.f) / static_cast<float>(m_imgWidth);
-    float const sy = (size.height - 12.f) / static_cast<float>(m_imgHeight);
+    auto const cs = m_sprite->getContentSize();
+    float const sx = (size.width - 12.f) / std::max(1.f, cs.width);
+    float const sy = (size.height - 12.f) / std::max(1.f, cs.height);
     m_baseScale = std::max(0.1f, std::min(sx, sy));
     m_zoom = 1.f;
     m_panOffset = cocos2d::CCPointZero;
@@ -171,10 +179,13 @@ private:
       return;
     auto const worldPos = this->convertToWorldSpace(localCanvasPos);
     auto const spriteLocal = m_sprite->convertToNodeSpace(worldPos);
-    int const px = static_cast<int>(std::floor(spriteLocal.x));
+    auto const cs = m_sprite->getContentSize();
+    float const scaleX = static_cast<float>(m_imgWidth) / std::max(1.f, cs.width);
+    float const scaleY = static_cast<float>(m_imgHeight) / std::max(1.f, cs.height);
+    int const px = static_cast<int>(std::floor(spriteLocal.x * scaleX));
     // Cocos2d texture Y=0 is bottom; Image RGBA Y=0 is top.
     int const py =
-        m_imgHeight - 1 - static_cast<int>(std::floor(spriteLocal.y));
+        m_imgHeight - 1 - static_cast<int>(std::floor(spriteLocal.y * scaleY));
     if (px >= 0 && py >= 0 && px < m_imgWidth && py < m_imgHeight) {
       m_onPixelAction(px, py, isDrag);
     }

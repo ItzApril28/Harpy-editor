@@ -18,10 +18,6 @@ add_library(${PROJECT_NAME} SHARED ${SOURCES})
 
 target_include_directories(${PROJECT_NAME} PRIVATE third_party)
 
-# setup_geode_mod defines this for normal builds; defining it here as well keeps
-# local/offline builds (where the CLI setup step is skipped) working with _spr.
-target_compile_definitions(${PROJECT_NAME} PRIVATE GEODE_MOD_ID="itzapril28.drawing-tools-for-gd")
-
 if (DEFINED ENV{DT_BRIDGE_OBJ})
     target_link_libraries(${PROJECT_NAME} "$ENV{DT_BRIDGE_OBJ}")
 endif()

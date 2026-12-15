@@ -205,7 +205,7 @@ void DrawLayer::handleTouchStart(cocos2d::CCPoint const& point) {
         return;
     }
 
-    if (m_mode == Mode::Brush || m_mode == Mode::Lasso) {
+    if (m_mode == Mode::Brush || m_mode == Mode::CustomBrush || m_mode == Mode::Lasso) {
         m_points.clear();
         m_points.emplace_back(snapped.x, snapped.y);
         m_dragging = true;
@@ -260,9 +260,9 @@ void DrawLayer::handleTouchMove(cocos2d::CCPoint const& point) {
 
     auto const snapped = this->applySnapping(point, true);
 
-    if (m_mode == Mode::Brush || m_mode == Mode::Lasso) {
+    if (m_mode == Mode::Brush || m_mode == Mode::CustomBrush || m_mode == Mode::Lasso) {
         Vec2 const next{snapped.x, snapped.y};
-        double const minStep = (m_mode == Mode::Lasso) ? 2.5 : 1.0;
+        double const minStep = (m_mode == Mode::Lasso) ? 2.5 : (m_mode == Mode::CustomBrush ? 4.0 : 1.0);
         if (next.distanceTo(m_points.back()) >= minStep) {
             m_points.push_back(next);
             this->updatePreview();
@@ -322,9 +322,10 @@ void DrawLayer::handleTouchEnd(cocos2d::CCPoint const& point) {
     }
     m_dragging = false;
 
-    if (m_mode == Mode::Brush || m_mode == Mode::Line) {
+    if (m_mode == Mode::Brush || m_mode == Mode::CustomBrush || m_mode == Mode::Line) {
         if (m_points.size() >= 2 && m_points.front().distanceTo(m_points.back()) >= 0.5) {
-            this->bakeBrush();
+            if (m_mode == Mode::CustomBrush) this->bakeCustomBrush();
+            else this->bakeBrush();
         } else {
             this->clearState();
             this->updatePreview();
@@ -355,6 +356,53 @@ void DrawLayer::handleTouchEnd(cocos2d::CCPoint const& point) {
     }
 
     this->updatePreview();
+}
+
+void DrawLayer::bakeCustomBrush() {
+    auto* editorLayer = LevelEditorLayer::get();
+    if (!editorLayer) { this->clearState(); return; }
+    auto* mod = Mod::get();
+    int const objectID = std::clamp(static_cast<int>(mod->getSettingValue<int64_t>("custom-brush-object-id")), 1, 100000);
+    float const scale = std::clamp(static_cast<float>(mod->getSettingValue<double>("custom-brush-scale")), 0.1f, 5.f);
+    double const spacing = std::clamp(mod->getSettingValue<double>("custom-brush-spacing"), 2.0, 120.0);
+    bool const followAngle = mod->getSettingValue<bool>("custom-brush-rotate");
+    auto const points = simplifyOpen(m_points, std::max(0.5, spacing * 0.15));
+    auto* created = CCArray::create();
+    auto stampPath = [&](std::vector<Vec2> const& path) {
+      auto stamp = [&](Vec2 const& p, Vec2 const& direction) {
+        auto* object = editorLayer->createObject(objectID, {static_cast<float>(p.x), static_cast<float>(p.y)}, false);
+        if (!object) return;
+        object->setScale(scale);
+        if (followAngle) object->setRotation(static_cast<float>(std::atan2(direction.y, direction.x) * 180.0 / 3.141592653589793));
+        if (object->m_baseColor) object->m_baseColor->m_colorID = m_colorID;
+        if (object->m_detailColor) object->m_detailColor->m_colorID = m_colorID;
+        if (object->m_baseColor || object->m_detailColor) object->m_updateParents = true;
+        created->addObject(object);
+      };
+      if (path.size() < 2) return;
+      Vec2 const firstDirection = path[1] - path[0];
+      stamp(path.front(), firstDirection);
+      double carry = spacing;
+      for (size_t i = 1; i < path.size(); ++i) {
+        Vec2 const delta = path[i] - path[i - 1];
+        double const len = delta.length();
+        if (len < 1e-6) continue;
+        for (; carry <= len; carry += spacing) {
+          double const t = carry / len;
+          Vec2 const p = path[i - 1] + delta * t;
+          stamp(p, delta);
+        }
+        carry -= len;
+      }
+    };
+    stampPath(points);
+    if (m_mirror) {
+      std::vector<Vec2> mirrored; mirrored.reserve(points.size());
+      for (auto const& p : points) mirrored.push_back(this->mirrorPoint(p));
+      stampPath(mirrored);
+    }
+    if (created->count()) finalizeObjects(editorLayer, created);
+    this->clearState(); this->updatePreview();
 }
 
 void DrawLayer::bakeBrush() {
@@ -601,7 +649,7 @@ void DrawLayer::updatePreview() {
         }
     };
 
-    if (m_mode == Mode::Brush || m_mode == Mode::Line) {
+    if (m_mode == Mode::Brush || m_mode == Mode::CustomBrush || m_mode == Mode::Line) {
         float const radius = this->brushWidth() * 0.5f;
         drawMirroredSegments(m_points, radius, color, false);
         if (m_points.size() == 1) {

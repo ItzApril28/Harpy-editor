@@ -23,7 +23,10 @@ private:
   void selectFont(std::string const &family);
   void loadFontBytes(std::string const &family,
                      std::vector<std::uint8_t> bytes);
+  void updateFontPreview();
+  void updateDefaultFontButton();
   void onSearchChanged(std::string const &text);
+  void onSetDefaultFont(CCObject *);
   void onPrevPage(CCObject *);
   void onNextPage(CCObject *);
   void onLessSize(CCObject *);
@@ -33,9 +36,13 @@ private:
   geode::TextInput *m_textInput = nullptr;
   geode::TextInput *m_searchInput = nullptr;
   cocos2d::CCMenu *m_fontMenu = nullptr;
+  cocos2d::CCNode *m_previewHolder = nullptr;
+  cocos2d::CCSprite *m_fontPreview = nullptr;
   cocos2d::CCLabelBMFont *m_statusLabel = nullptr;
   cocos2d::CCLabelBMFont *m_sizeLabel = nullptr;
   cocos2d::CCLabelBMFont *m_pageLabel = nullptr;
+  CCMenuItemSpriteExtra *m_defaultFontButton = nullptr;
+  ButtonSprite *m_defaultFontButtonSprite = nullptr;
 
   std::vector<std::string> m_allFamilies;
   std::vector<std::string> m_filteredFamilies;

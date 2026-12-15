@@ -65,6 +65,27 @@ std::string toLowerCopy(std::string s) {
   return s;
 }
 
+std::vector<int> decodeUtf8(std::string const &text) {
+  std::vector<int> out;
+  for (size_t i = 0; i < text.size();) {
+    auto const lead = static_cast<unsigned char>(text[i]);
+    int cp = 0xfffd;
+    size_t count = 1;
+    if (lead < 0x80) cp = lead;
+    else if ((lead & 0xe0) == 0xc0 && i + 1 < text.size()) {
+      cp = ((lead & 0x1f) << 6) | (static_cast<unsigned char>(text[i + 1]) & 0x3f); count = 2;
+    } else if ((lead & 0xf0) == 0xe0 && i + 2 < text.size()) {
+      cp = ((lead & 0x0f) << 12) | ((static_cast<unsigned char>(text[i + 1]) & 0x3f) << 6) | (static_cast<unsigned char>(text[i + 2]) & 0x3f); count = 3;
+    } else if ((lead & 0xf8) == 0xf0 && i + 3 < text.size()) {
+      cp = ((lead & 0x07) << 18) | ((static_cast<unsigned char>(text[i + 1]) & 0x3f) << 12) | ((static_cast<unsigned char>(text[i + 2]) & 0x3f) << 6) | (static_cast<unsigned char>(text[i + 3]) & 0x3f); count = 4;
+    }
+    if (cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) cp = 0xfffd;
+    out.push_back(cp);
+    i += count;
+  }
+  return out;
+}
+
 double ringSignedArea(std::vector<Vec2> const &ring) {
   double sum = 0.0;
   for (size_t i = 0; i < ring.size(); ++i) {
@@ -316,24 +337,29 @@ TextImportPopup *TextImportPopup::create() {
 }
 
 bool TextImportPopup::init() {
-  if (!Popup::init(450.f, 325.f))
+  if (!Popup::init(395.f, 278.f))
     return false;
 
-  this->setTitle("Text to Polygons (Google Fonts)");
+  this->setTitle("Text to Polygons");
 
   auto const size = m_mainLayer->getContentSize();
   float const cx = size.width * 0.5f;
 
-  m_textInput = geode::TextInput::create(390.f, "Enter text to bake...", "bigFont.fnt");
+  m_textInput =
+      geode::TextInput::create(340.f, "Enter text to bake...", "bigFont.fnt");
   m_textInput->setString("Hello GD");
-  m_textInput->setPosition({cx, size.height - 56.f});
+  m_textInput->setCallback([this](std::string const &) {
+    this->updateFontPreview();
+  });
+  m_textInput->setPosition({cx, size.height - 48.f});
   m_mainLayer->addChild(m_textInput);
 
-  m_searchInput = geode::TextInput::create(280.f, "Search Google Fonts...", "bigFont.fnt");
+  m_searchInput =
+      geode::TextInput::create(255.f, "Search Google Fonts...", "bigFont.fnt");
   m_searchInput->setCallback([this](std::string const &str) {
     this->onSearchChanged(str);
   });
-  m_searchInput->setPosition({cx - 55.f, size.height - 96.f});
+  m_searchInput->setPosition({cx - 42.f, size.height - 82.f});
   m_mainLayer->addChild(m_searchInput);
 
   auto *menu = CCMenu::create();
@@ -341,14 +367,14 @@ bool TextImportPopup::init() {
   m_mainLayer->addChild(menu, 5);
 
   auto *searchBtnSpr =
-      ButtonSprite::create("Load", "bigFont.fnt", "GJ_button_04.png", 0.45f);
+      ButtonSprite::create("Load", "bigFont.fnt", "GJ_button_04.png", 0.40f);
   auto *searchBtn = CCMenuItemExt::createSpriteExtra(
       searchBtnSpr, [this](CCObject *) {
         std::string q = m_searchInput ? m_searchInput->getString() : "";
         if (!q.empty())
           this->selectFont(q);
       });
-  searchBtn->setPosition({cx + 145.f, size.height - 96.f});
+  searchBtn->setPosition({cx + 128.f, size.height - 82.f});
   menu->addChild(searchBtn);
 
   m_fontMenu = CCMenu::create();
@@ -356,69 +382,98 @@ bool TextImportPopup::init() {
   m_mainLayer->addChild(m_fontMenu, 5);
 
   auto *prevSpr = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
-  prevSpr->setScale(0.5f);
+  prevSpr->setScale(0.45f);
   auto *prevBtn = CCMenuItemExt::createSpriteExtra(
       prevSpr, [this](CCObject *s) { this->onPrevPage(s); });
-  prevBtn->setPosition({cx - 65.f, 92.f});
+  prevBtn->setPosition({cx - 58.f, 108.f});
   menu->addChild(prevBtn);
 
   m_pageLabel = CCLabelBMFont::create("Page 1", "goldFont.fnt");
-  m_pageLabel->setScale(0.45f);
-  m_pageLabel->setPosition({cx, 92.f});
+  m_pageLabel->setScale(0.42f);
+  m_pageLabel->setPosition({cx, 108.f});
   m_mainLayer->addChild(m_pageLabel);
 
-  auto *nextSpr = CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png");
-  nextSpr->setScale(0.5f);
+  auto *nextSpr = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
+  nextSpr->setFlipX(true);
+  nextSpr->setScale(0.45f);
   auto *nextBtn = CCMenuItemExt::createSpriteExtra(
       nextSpr, [this](CCObject *s) { this->onNextPage(s); });
-  nextBtn->setPosition({cx + 65.f, 92.f});
+  nextBtn->setPosition({cx + 58.f, 108.f});
   menu->addChild(nextBtn);
+
+  // Live Font Previewer box
+  auto *previewBg = CCScale9Sprite::create("square02b_001.png");
+  previewBg->setColor({18, 22, 32});
+  previewBg->setOpacity(210);
+  previewBg->setContentSize({346.f, 38.f});
+  previewBg->setPosition({cx, 70.f});
+  m_mainLayer->addChild(previewBg);
+
+  m_previewHolder = CCNode::create();
+  m_previewHolder->setContentSize({340.f, 34.f});
+  m_previewHolder->setAnchorPoint({0.5f, 0.5f});
+  m_previewHolder->setPosition({cx, 70.f});
+  m_mainLayer->addChild(m_previewHolder, 2);
 
   m_statusLabel =
       CCLabelBMFont::create("Pick or search a Google Font", "chatFont.fnt");
-  m_statusLabel->setScale(0.68f);
-  m_statusLabel->setPosition({cx, 66.f});
+  m_statusLabel->setScale(0.50f);
+  m_statusLabel->setPosition({cx - 50.f, 41.f});
   m_mainLayer->addChild(m_statusLabel);
+
+  m_defaultFontButtonSprite =
+      ButtonSprite::create("Set Default", "bigFont.fnt", "GJ_button_05.png", 0.34f);
+  m_defaultFontButton = CCMenuItemExt::createSpriteExtra(
+      m_defaultFontButtonSprite,
+      [this](CCObject *sender) { this->onSetDefaultFont(sender); });
+  m_defaultFontButton->setPosition({cx + 125.f, 41.f});
+  m_defaultFontButton->setEnabled(false);
+  m_defaultFontButton->setOpacity(100);
+  menu->addChild(m_defaultFontButton);
 
   auto *lessSizeSpr =
       CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
-  lessSizeSpr->setScale(0.5f);
+  lessSizeSpr->setScale(0.45f);
   auto *lessSizeBtn = CCMenuItemExt::createSpriteExtra(
       lessSizeSpr, [this](CCObject *s) { this->onLessSize(s); });
-  lessSizeBtn->setPosition({cx - 175.f, 32.f});
+  lessSizeBtn->setPosition({cx - 158.f, 19.f});
   menu->addChild(lessSizeBtn);
 
   m_sizeLabel = CCLabelBMFont::create("Size: 60", "goldFont.fnt");
-  m_sizeLabel->setScale(0.48f);
-  m_sizeLabel->setPosition({cx - 125.f, 32.f});
+  m_sizeLabel->setScale(0.44f);
+  m_sizeLabel->setPosition({cx - 114.f, 19.f});
   m_mainLayer->addChild(m_sizeLabel);
 
   auto *moreSizeSpr =
-      CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png");
-  moreSizeSpr->setScale(0.5f);
+      CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
+  moreSizeSpr->setFlipX(true);
+  moreSizeSpr->setScale(0.45f);
   auto *moreSizeBtn = CCMenuItemExt::createSpriteExtra(
       moreSizeSpr, [this](CCObject *s) { this->onMoreSize(s); });
-  moreSizeBtn->setPosition({cx - 75.f, 32.f});
+  moreSizeBtn->setPosition({cx - 70.f, 19.f});
   menu->addChild(moreSizeBtn);
 
   auto *bakeSpr =
-      ButtonSprite::create("Bake Text", "bigFont.fnt", "GJ_button_01.png", 0.55f);
+      ButtonSprite::create("Bake Text", "bigFont.fnt", "GJ_button_01.png", 0.48f);
   auto *bakeBtn = CCMenuItemExt::createSpriteExtra(
       bakeSpr, [this](CCObject *s) { this->onBake(s); });
-  bakeBtn->setPosition({cx + 48.f, 32.f});
+  bakeBtn->setPosition({cx + 38.f, 19.f});
   menu->addChild(bakeBtn);
 
   auto *cancelSpr =
-      ButtonSprite::create("Cancel", "bigFont.fnt", "GJ_button_06.png", 0.55f);
+      ButtonSprite::create("Cancel", "bigFont.fnt", "GJ_button_06.png", 0.48f);
   auto *cancelBtn = CCMenuItemExt::createSpriteExtra(
       cancelSpr, [this](CCObject *) { this->onClose(nullptr); });
-  cancelBtn->setPosition({cx + 148.f, 32.f});
+  cancelBtn->setPosition({cx + 128.f, 19.f});
   menu->addChild(cancelBtn);
 
   m_allFamilies = kDefaultPopularFonts;
   this->updateFilteredFonts("");
   this->fetchCatalogIfNeeded();
-  this->selectFont("Roboto");
+  auto *mod = Mod::get();
+  std::string const defaultFont =
+      mod->getSavedValue<std::string>("text-default-font", "Roboto");
+  this->selectFont(defaultFont.empty() ? "Roboto" : defaultFont);
   return true;
 }
 
@@ -488,7 +543,7 @@ void TextImportPopup::refreshFontButtons() {
     return;
   m_fontMenu->removeAllChildren();
 
-  constexpr int kPerPage = 6;
+  constexpr int kPerPage = 4;
   int const totalPages = std::max(
       1, static_cast<int>((m_filteredFamilies.size() + kPerPage - 1) / kPerPage));
   m_page = std::clamp(m_page, 0, totalPages - 1);
@@ -506,17 +561,17 @@ void TextImportPopup::refreshFontButtons() {
     if (idx >= m_filteredFamilies.size())
       break;
     std::string family = m_filteredFamilies[idx];
-    std::string label = family.size() > 16 ? family.substr(0, 14) + ".." : family;
+    std::string label = family.size() > 15 ? family.substr(0, 13) + ".." : family;
     bool const selected = (family == m_selectedFamily);
     auto *spr = ButtonSprite::create(
         label.c_str(), "bigFont.fnt",
-        selected ? "GJ_button_01.png" : "GJ_button_05.png", 0.36f);
+        selected ? "GJ_button_01.png" : "GJ_button_05.png", 0.29f);
     auto *btn = CCMenuItemExt::createSpriteExtra(
         spr, [this, family](CCObject *) { this->selectFont(family); });
     int const col = i % 2;
     int const row = i / 2;
-    btn->setPosition({cx + (col == 0 ? -96.f : 96.f),
-                      size.height - 134.f - row * 32.f});
+    btn->setPosition({cx + (col == 0 ? -86.f : 86.f),
+                      size.height - 116.f - row * 32.f});
     m_fontMenu->addChild(btn);
   }
 }
@@ -524,6 +579,7 @@ void TextImportPopup::refreshFontButtons() {
 void TextImportPopup::selectFont(std::string const &family) {
   m_selectedFamily = family;
   m_fontData.clear();
+  this->updateDefaultFontButton();
   this->refreshFontButtons();
 
   auto const fontsDir = Mod::get()->getSaveDir() / "fonts";
@@ -582,7 +638,7 @@ void TextImportPopup::selectFont(std::string const &family) {
 
 void TextImportPopup::loadFontBytes(std::string const &family,
                                     std::vector<std::uint8_t> bytes) {
-  if (bytes.empty())
+  if (bytes.empty() || family != m_selectedFamily)
     return;
   stbtt_fontinfo info;
   if (!stbtt_InitFont(&info, bytes.data(),
@@ -594,6 +650,133 @@ void TextImportPopup::loadFontBytes(std::string const &family,
   m_fontData = std::move(bytes);
   if (m_statusLabel) {
     m_statusLabel->setString(fmt::format("Font: {} (Ready)", family).c_str());
+  }
+  this->updateDefaultFontButton();
+  this->updateFontPreview();
+}
+
+void TextImportPopup::updateDefaultFontButton() {
+  if (!m_defaultFontButton || !m_defaultFontButtonSprite)
+    return;
+  bool const ready = !m_selectedFamily.empty() && !m_fontData.empty();
+  auto *mod = Mod::get();
+  std::string const defaultFont =
+      mod->getSavedValue<std::string>("text-default-font", "Roboto");
+  bool const isDefault = m_selectedFamily == defaultFont;
+  m_defaultFontButtonSprite->setString(isDefault ? "Default" : "Set Default");
+  m_defaultFontButton->setEnabled(ready && !isDefault);
+  m_defaultFontButton->setOpacity((ready && !isDefault) ? 255 : 120);
+}
+
+void TextImportPopup::onSetDefaultFont(CCObject *) {
+  if (m_selectedFamily.empty() || m_fontData.empty())
+    return;
+  Mod::get()->setSavedValue<std::string>("text-default-font", m_selectedFamily);
+  this->updateDefaultFontButton();
+  Notification::create(
+      fmt::format("{} is now your default font", m_selectedFamily),
+      NotificationIcon::Success)
+      ->show();
+}
+
+void TextImportPopup::updateFontPreview() {
+  if (m_fontPreview) {
+    m_fontPreview->removeFromParent();
+    m_fontPreview = nullptr;
+  }
+  if (!m_previewHolder || m_fontData.empty())
+    return;
+
+  std::string const text = m_textInput ? m_textInput->getString() : "";
+  if (text.empty())
+    return;
+  auto const codepoints = decodeUtf8(text);
+
+  stbtt_fontinfo font;
+  if (!stbtt_InitFont(&font, m_fontData.data(),
+                      stbtt_GetFontOffsetForIndex(m_fontData.data(), 0))) {
+    return;
+  }
+
+  constexpr int kW = 340;
+  constexpr int kH = 34;
+  float const scale = stbtt_ScaleForPixelHeight(&font, 26.0f);
+  int ascent = 0, descent = 0, lineGap = 0;
+  stbtt_GetFontVMetrics(&font, &ascent, &descent, &lineGap);
+  int const baseline = static_cast<int>(std::lround(ascent * scale)) + 4;
+
+  // Measure width to center preview
+  float totalW = 0.0f;
+  for (size_t i = 0; i < codepoints.size(); ++i) {
+    if (codepoints[i] == '\n' || codepoints[i] == '\r') continue;
+    int adv = 0, lsb = 0;
+    stbtt_GetCodepointHMetrics(&font, codepoints[i], &adv,
+                               &lsb);
+    totalW += adv * scale;
+    if (i + 1 < codepoints.size()) {
+      totalW += stbtt_GetCodepointKernAdvance(
+                    &font, codepoints[i], codepoints[i + 1]) *
+                scale;
+    }
+  }
+
+  std::vector<std::uint8_t> rgba(static_cast<size_t>(kW) * kH * 4, 0);
+  float cursorX = std::max(4.0f, (kW - totalW) * 0.5f);
+  for (size_t i = 0; i < codepoints.size(); ++i) {
+    int const cp = codepoints[i];
+    if (cp == '\n' || cp == '\r') continue;
+    int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    stbtt_GetCodepointBitmapBox(&font, cp, scale, scale, &x0, &y0, &x1, &y1);
+    int const gw = x1 - x0;
+    int const gh = y1 - y0;
+    if (gw > 0 && gh > 0) {
+      std::vector<std::uint8_t> bmp(static_cast<size_t>(gw) * gh, 0);
+      stbtt_MakeCodepointBitmap(&font, bmp.data(), gw, gh, gw, scale, scale,
+                                cp);
+      int const startX = static_cast<int>(std::lround(cursorX)) + x0;
+      int const startY = baseline + y0;
+      for (int py = 0; py < gh; ++py) {
+        int const dy = startY + py;
+        if (dy < 0 || dy >= kH)
+          continue;
+        for (int px = 0; px < gw; ++px) {
+          int const dx = startX + px;
+          if (dx < 0 || dx >= kW)
+            continue;
+          std::uint8_t const a = bmp[static_cast<size_t>(py) * gw + px];
+          if (a > 0) {
+            size_t const outIdx = (static_cast<size_t>(dy) * kW + dx) * 4;
+            rgba[outIdx + 0] = 255;
+            rgba[outIdx + 1] = 255;
+            rgba[outIdx + 2] = 255;
+            rgba[outIdx + 3] = std::max(rgba[outIdx + 3], a);
+          }
+        }
+      }
+    }
+    int adv = 0, lsb = 0;
+    stbtt_GetCodepointHMetrics(&font, cp, &adv, &lsb);
+    cursorX += adv * scale;
+    if (i + 1 < codepoints.size()) {
+      cursorX += stbtt_GetCodepointKernAdvance(
+                     &font, cp, codepoints[i + 1]) *
+                 scale;
+    }
+  }
+
+  auto *tex = new CCTexture2D();
+  if (tex->initWithData(rgba.data(), kCCTexture2DPixelFormat_RGBA8888, kW, kH,
+                        CCSize(kW, kH))) {
+    tex->autorelease();
+    m_fontPreview = CCSprite::createWithTexture(tex);
+    auto const cs = m_fontPreview->getContentSize();
+    float const fit = std::min(340.f / std::max(1.f, cs.width),
+                               34.f / std::max(1.f, cs.height));
+    m_fontPreview->setScale(fit);
+    m_fontPreview->setPosition({170.f, 17.f});
+    m_previewHolder->addChild(m_fontPreview);
+  } else {
+    tex->release();
   }
 }
 
@@ -648,6 +831,7 @@ void TextImportPopup::onBake(CCObject *) {
         ->show();
     return;
   }
+  auto const codepoints = decodeUtf8(text);
 
   stbtt_fontinfo font;
   if (!stbtt_InitFont(&font, m_fontData.data(),
@@ -664,16 +848,15 @@ void TextImportPopup::onBake(CCObject *) {
 
   // Measure total width to center text at the editor view center.
   double totalWidth = 0.0;
-  for (size_t i = 0; i < text.size(); ++i) {
+  for (size_t i = 0; i < codepoints.size(); ++i) {
+    if (codepoints[i] == '\n' || codepoints[i] == '\r') continue;
     int adv = 0, lsb = 0;
-    stbtt_GetCodepointHMetrics(&font, static_cast<unsigned char>(text[i]), &adv,
+    stbtt_GetCodepointHMetrics(&font, codepoints[i], &adv,
                                &lsb);
     totalWidth += adv * scale;
-    if (i + 1 < text.size()) {
+    if (i + 1 < codepoints.size()) {
       totalWidth +=
-          stbtt_GetCodepointKernAdvance(&font,
-                                        static_cast<unsigned char>(text[i]),
-                                        static_cast<unsigned char>(text[i + 1])) *
+          stbtt_GetCodepointKernAdvance(&font, codepoints[i], codepoints[i + 1]) *
           scale;
     }
   }
@@ -690,8 +873,9 @@ void TextImportPopup::onBake(CCObject *) {
   double const baselineY = origin.y - (ascent + descent) * 0.5 * scale;
 
   double const flatnessTol = std::clamp(static_cast<double>(m_fontHeight) * 0.005, 0.2, 0.75);
-  for (size_t i = 0; i < text.size(); ++i) {
-    int const cp = static_cast<unsigned char>(text[i]);
+  for (size_t i = 0; i < codepoints.size(); ++i) {
+    int const cp = codepoints[i];
+    if (cp == '\n' || cp == '\r') continue;
     auto polys =
         glyphToPolygons(font, cp, scale, {cursorX, baselineY}, flatnessTol);
     for (auto const &poly : polys) {
@@ -702,9 +886,9 @@ void TextImportPopup::onBake(CCObject *) {
     int adv = 0, lsb = 0;
     stbtt_GetCodepointHMetrics(&font, cp, &adv, &lsb);
     cursorX += adv * scale;
-    if (i + 1 < text.size()) {
+    if (i + 1 < codepoints.size()) {
       cursorX += stbtt_GetCodepointKernAdvance(
-                     &font, cp, static_cast<unsigned char>(text[i + 1])) *
+                     &font, cp, codepoints[i + 1]) *
                  scale;
     }
   }

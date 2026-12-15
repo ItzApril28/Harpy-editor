@@ -8,9 +8,9 @@
 	},
 	"id": "itzapril28.harpy.editor",
 	"name": "Harpy Editor+",
-	"version": "v0.1.0",
+	"version": "v0.1.1",
 	"developer": "ItzApril28",
-	"description": "Draw freehand strokes and filled polygons in the editor, and import any frame of a GIF as polygon objects. Lives in a Build tab.",
+	"description": "Draw and stamp objects, bake text, and import images, SVGs, or GIF frames as Geometry Dash objects.",
 	"tags": [
 		"editor",
 		"utility",
@@ -26,6 +26,7 @@
 		"files": [
 			"logo.png",
 			"resources/icons/brush.png",
+			"resources/icons/custom_brush.png",
 			"resources/icons/line.png",
 			"resources/icons/curve.png",
 			"resources/icons/lasso.png",
@@ -62,6 +63,36 @@
 			"max": 1020,
 			"name": "Colour Channel",
 			"description": "The colour channel used by strokes, polygons, and imported GIF frames."
+		},
+		"custom-brush-object-id": {
+			"type": "int",
+			"default": 1,
+			"min": 1,
+			"max": 100000,
+			"name": "Custom Brush Object ID",
+			"description": "GD object ID placed along strokes when using the Custom Brush tool."
+		},
+		"custom-brush-spacing": {
+			"type": "float",
+			"default": 15.0,
+			"min": 2.0,
+			"max": 120.0,
+			"name": "Custom Brush Spacing",
+			"description": "Distance in level units between stamped custom brush objects."
+		},
+		"custom-brush-scale": {
+			"type": "float",
+			"default": 1.0,
+			"min": 0.1,
+			"max": 5.0,
+			"name": "Custom Brush Scale",
+			"description": "Scale applied to stamped custom brush objects."
+		},
+		"custom-brush-rotate": {
+			"type": "bool",
+			"default": true,
+			"name": "Custom Brush Follow Angle",
+			"description": "Rotate stamped custom brush objects to follow the stroke direction."
 		},
 		"gif-header": {
 			"type": "title",
@@ -138,10 +169,10 @@
 		"import-max-objects": {
 			"type": "int",
 			"default": 5000,
-			"min": 5000,
-			"max": 12000,
+			"min": 1000,
+			"max": 24000,
 			"name": "Object Limit",
-			"description": "Maximum number of objects created per import (5,000 to 12,000)."
+			"description": "Maximum number of objects created per import (1,000 to 24,000)."
 		},
 		"import-smart-optimize": {
 			"type": "bool",

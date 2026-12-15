@@ -36,7 +36,7 @@ bool GifImportPopup::init(GifData data) {
 
   m_gif = std::move(data);
   m_animateFrames =
-      std::clamp(static_cast<int>(m_gif.frames.size()), 1, 12);
+      std::clamp(static_cast<int>(m_gif.frames.size()), 1, 60);
   if (auto *mod = Mod::get()) {
     if (mod->hasSetting("import-color-tolerance")) {
       m_colorTolerance = std::clamp(
@@ -46,7 +46,11 @@ bool GifImportPopup::init(GifData data) {
     if (mod->hasSetting("import-max-objects")) {
       m_maxObjects = std::clamp(
           static_cast<int>(mod->getSettingValue<int64_t>("import-max-objects")),
-          5000, 12000);
+          1000, 24000);
+    }
+    if (mod->hasSetting("import-width")) {
+      m_widthUnits = std::clamp(mod->getSettingValue<double>("import-width"),
+                                30.0, 2000.0);
     }
     if (mod->hasSetting("import-smart-optimize")) {
       m_smartOptimize = mod->getSettingValue<bool>("import-smart-optimize");
@@ -120,7 +124,8 @@ bool GifImportPopup::init(GifData data) {
   previousButton->setPosition({center.x - 105.0f, center.y - 42.0f});
   menu->addChild(previousButton);
 
-  auto *nextSprite = CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png");
+  auto *nextSprite = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
+  nextSprite->setFlipX(true);
   nextSprite->setScale(0.6f);
   auto *nextButton = CCMenuItemExt::createSpriteExtra(
       nextSprite, [this](CCObject *) { this->onNext(nullptr); });
@@ -139,40 +144,53 @@ bool GifImportPopup::init(GifData data) {
   auto *animateButton = CCMenuItemExt::createSpriteExtra(
       m_animateBtnSprite,
       [this](CCObject *) { this->onToggleAnimate(nullptr); });
-  animateButton->setPosition({center.x - 95.0f, center.y - 92.0f});
+  animateButton->setPosition({center.x - 110.0f, center.y - 92.0f});
   menu->addChild(animateButton);
   if (m_gif.frames.size() <= 1) {
     animateButton->setEnabled(false);
     animateButton->setOpacity(90);
   }
 
-  auto *lessSprite =
-      CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
-  lessSprite->setScale(0.5f);
-  m_lessFramesBtn = CCMenuItemExt::createSpriteExtra(
-      lessSprite, [this](CCObject *) { this->onLessFrames(nullptr); });
-  m_lessFramesBtn->setPosition({center.x + 25.0f, center.y - 92.0f});
-  menu->addChild(m_lessFramesBtn);
-
-  m_animFramesLabel = CCLabelBMFont::create("Frames: 6", "goldFont.fnt");
-  m_animFramesLabel->setScale(0.50f);
-  m_animFramesLabel->setPosition({center.x + 80.0f, center.y - 92.0f});
+  m_animFramesLabel = CCLabelBMFont::create("Frames: 12", "goldFont.fnt");
+  m_animFramesLabel->setScale(0.45f);
+  m_animFramesLabel->setPosition({center.x + 70.0f, center.y - 80.0f});
   m_mainLayer->addChild(m_animFramesLabel);
 
-  auto *moreSprite =
-      CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png");
-  moreSprite->setScale(0.5f);
-  m_moreFramesBtn = CCMenuItemExt::createSpriteExtra(
-      moreSprite, [this](CCObject *) { this->onMoreFrames(nullptr); });
-  m_moreFramesBtn->setPosition({center.x + 135.0f, center.y - 92.0f});
-  menu->addChild(m_moreFramesBtn);
+  m_animFramesSlider = Slider::create(
+      this, menu_selector(GifImportPopup::onAnimFramesSlider), 0.72f);
+  m_animFramesSlider->setPosition({center.x + 70.0f, center.y - 98.0f});
+  m_mainLayer->addChild(m_animFramesSlider, 5);
 
   m_colorBtnSprite = ButtonSprite::create("HSV Color", "bigFont.fnt",
                                           "GJ_button_05.png", 0.42f);
   auto *colorButton = CCMenuItemExt::createSpriteExtra(
       m_colorBtnSprite, [this](CCObject *) { this->onToggleColor(nullptr); });
-  colorButton->setPosition({center.x + 150.0f, center.y + 26.0f});
+  colorButton->setPosition({center.x + 150.0f, center.y + 42.0f});
   menu->addChild(colorButton);
+
+  auto *lessWidthSprite =
+      CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
+  lessWidthSprite->setScale(0.45f);
+  auto *lessWidthBtn = CCMenuItemExt::createSpriteExtra(
+      lessWidthSprite, [this](CCObject *) { this->onLessWidth(nullptr); });
+  lessWidthBtn->setPosition({center.x + 104.0f, center.y + 4.0f});
+  menu->addChild(lessWidthBtn);
+
+  m_widthLabel = CCLabelBMFont::create(
+      fmt::format("W: {}", static_cast<int>(m_widthUnits)).c_str(),
+      "goldFont.fnt");
+  m_widthLabel->setScale(0.45f);
+  m_widthLabel->setPosition({center.x + 150.0f, center.y + 4.0f});
+  m_mainLayer->addChild(m_widthLabel);
+
+  auto *moreWidthSprite =
+      CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
+  moreWidthSprite->setFlipX(true);
+  moreWidthSprite->setScale(0.45f);
+  auto *moreWidthBtn = CCMenuItemExt::createSpriteExtra(
+      moreWidthSprite, [this](CCObject *) { this->onMoreWidth(nullptr); });
+  moreWidthBtn->setPosition({center.x + 196.0f, center.y + 4.0f});
+  menu->addChild(moreWidthBtn);
 
   m_cutoutBtnSprite = ButtonSprite::create("Cutout: Off", "bigFont.fnt",
                                            "GJ_button_05.png", 0.42f);
@@ -185,7 +203,7 @@ bool GifImportPopup::init(GifData data) {
                                               "GJ_button_04.png", 0.42f);
   auto *editMaskButton = CCMenuItemExt::createSpriteExtra(
       editMaskSprite, [this](CCObject *) { this->onEditMask(nullptr); });
-  editMaskButton->setPosition({center.x + 150.0f, center.y + 72.0f});
+  editMaskButton->setPosition({center.x + 150.0f, center.y + 84.0f});
   menu->addChild(editMaskButton);
 
   auto *lessTolSprite =
@@ -203,7 +221,8 @@ bool GifImportPopup::init(GifData data) {
   m_mainLayer->addChild(m_tolLabel);
 
   auto *moreTolSprite =
-      CCSprite::createWithSpriteFrameName("GJ_arrow_01_001.png");
+      CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
+  moreTolSprite->setFlipX(true);
   moreTolSprite->setScale(0.45f);
   auto *moreTolBtn = CCMenuItemExt::createSpriteExtra(
       moreTolSprite, [this](CCObject *) { this->onMoreTolerance(nullptr); });
@@ -211,8 +230,11 @@ bool GifImportPopup::init(GifData data) {
   menu->addChild(moreTolBtn);
 
   char const *limitText =
-      m_smartOptimize ? "Opt: 450-750"
-                      : (m_maxObjects >= 12000 ? "Limit: 12k" : "Limit: 5k");
+      m_smartOptimize
+          ? "Opt: 450-750"
+          : (m_maxObjects >= 24000
+                 ? "Limit: 24k"
+                 : (m_maxObjects >= 12000 ? "Limit: 12k" : "Limit: 5k"));
   m_limitBtnSprite = ButtonSprite::create(limitText, "bigFont.fnt",
                                           "GJ_button_05.png", 0.36f);
   auto *limitBtn = CCMenuItemExt::createSpriteExtra(
@@ -291,9 +313,27 @@ void GifImportPopup::onMoreTolerance(CCObject *) {
   this->refreshPreview();
 }
 
+void GifImportPopup::onLessWidth(CCObject *) {
+  m_widthUnits = std::clamp(m_widthUnits - 60.0, 60.0, 2000.0);
+  if (m_widthLabel) {
+    m_widthLabel->setString(
+        fmt::format("W: {}", static_cast<int>(m_widthUnits)).c_str());
+  }
+}
+
+void GifImportPopup::onMoreWidth(CCObject *) {
+  m_widthUnits = std::clamp(m_widthUnits + 60.0, 60.0, 2000.0);
+  if (m_widthLabel) {
+    m_widthLabel->setString(
+        fmt::format("W: {}", static_cast<int>(m_widthUnits)).c_str());
+  }
+}
+
 void GifImportPopup::onCycleLimit(CCObject *) {
   if (!m_smartOptimize && m_maxObjects < 12000) {
     m_maxObjects = 12000;
+  } else if (!m_smartOptimize && m_maxObjects < 24000) {
+    m_maxObjects = 24000;
   } else if (!m_smartOptimize) {
     m_smartOptimize = true;
   } else {
@@ -302,8 +342,11 @@ void GifImportPopup::onCycleLimit(CCObject *) {
   }
   if (m_limitBtnSprite) {
     char const *limitText =
-        m_smartOptimize ? "Opt: 450-750"
-                        : (m_maxObjects >= 12000 ? "Limit: 12k" : "Limit: 5k");
+        m_smartOptimize
+            ? "Opt: 450-750"
+            : (m_maxObjects >= 24000
+                   ? "Limit: 24k"
+                   : (m_maxObjects >= 12000 ? "Limit: 12k" : "Limit: 5k"));
     m_limitBtnSprite->setString(limitText);
   }
 }
@@ -315,23 +358,26 @@ void GifImportPopup::onToggleAnimate(CCObject *) {
   this->updateAnimateUI();
 }
 
-void GifImportPopup::onLessFrames(CCObject *) {
+void GifImportPopup::onAnimFramesSlider(CCObject *) {
+  if (!m_animFramesSlider || !m_animate)
+    return;
   int const maxFrames =
-      std::min(24, std::max(1, static_cast<int>(m_gif.frames.size())));
-  m_animateFrames = std::clamp(m_animateFrames - 1, 1, maxFrames);
-  this->updateAnimateUI();
-}
-
-void GifImportPopup::onMoreFrames(CCObject *) {
-  int const maxFrames =
-      std::min(24, std::max(1, static_cast<int>(m_gif.frames.size())));
-  m_animateFrames = std::clamp(m_animateFrames + 1, 1, maxFrames);
-  this->updateAnimateUI();
+      std::min(60, std::max(1, static_cast<int>(m_gif.frames.size())));
+  if (maxFrames <= 1)
+    return;
+  float const v = std::clamp(m_animFramesSlider->getValue(), 0.f, 1.f);
+  m_animateFrames = std::clamp(
+      1 + static_cast<int>(std::lround(v * static_cast<float>(maxFrames - 1))),
+      1, maxFrames);
+  if (m_animFramesLabel) {
+    m_animFramesLabel->setString(
+        fmt::format("Frames: {} / {}", m_animateFrames, maxFrames).c_str());
+  }
 }
 
 void GifImportPopup::updateAnimateUI() {
   int const maxFrames =
-      std::min(24, std::max(1, static_cast<int>(m_gif.frames.size())));
+      std::min(60, std::max(1, static_cast<int>(m_gif.frames.size())));
   m_animateFrames = std::clamp(m_animateFrames, 1, maxFrames);
 
   if (m_animateBtnSprite) {
@@ -339,17 +385,18 @@ void GifImportPopup::updateAnimateUI() {
   }
   if (m_animFramesLabel) {
     m_animFramesLabel->setString(
-        fmt::format("Frames: {}", m_animateFrames).c_str());
+        fmt::format("Frames: {} / {}", m_animateFrames, maxFrames).c_str());
     m_animFramesLabel->setOpacity((m_animate && maxFrames > 1) ? 255 : 100);
   }
-  bool const enableStepper = m_animate && maxFrames > 1;
-  if (m_lessFramesBtn) {
-    m_lessFramesBtn->setEnabled(enableStepper);
-    m_lessFramesBtn->setOpacity(enableStepper ? 255 : 90);
-  }
-  if (m_moreFramesBtn) {
-    m_moreFramesBtn->setEnabled(enableStepper);
-    m_moreFramesBtn->setOpacity(enableStepper ? 255 : 90);
+  if (m_animFramesSlider) {
+    bool const enableSlider = m_animate && maxFrames > 1;
+    m_animFramesSlider->setVisible(enableSlider);
+    float const norm =
+        (maxFrames > 1)
+            ? static_cast<float>(m_animateFrames - 1) /
+                  static_cast<float>(maxFrames - 1)
+            : 0.f;
+    m_animFramesSlider->setValue(norm);
   }
 }
 
@@ -485,7 +532,7 @@ void GifImportPopup::onImport(CCObject *) {
   }
 
   GifImportOptions options;
-  options.widthUnits = mod->getSettingValue<double>("import-width");
+  options.widthUnits = m_widthUnits;
   options.simplifyTolerance = mod->getSettingValue<double>("import-simplify");
   options.alphaThreshold =
       static_cast<int>(mod->getSettingValue<int64_t>("import-alpha-threshold"));

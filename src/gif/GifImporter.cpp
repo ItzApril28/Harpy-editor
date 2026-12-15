@@ -351,7 +351,7 @@ geode::Result<int> importAnimatedGif(GifData const &gif,
     return Err("Open the level editor first.");
 
   int const totalFrames = static_cast<int>(gif.frames.size());
-  int const count = std::clamp(frameCount, 1, std::min(24, totalFrames));
+  int const count = std::clamp(frameCount, 1, std::min(60, totalFrames));
   if (count <= 1) {
     return importGifFrame(gif.frames[0], options, origin);
   }
@@ -359,7 +359,11 @@ geode::Result<int> importAnimatedGif(GifData const &gif,
   // Keep high colour and contour detail for animated frames; unused object
   // budget from simpler frames is redistributed to more detailed frames below.
   GifImportOptions animOptions = options;
-  if (count >= 12) {
+  if (count >= 30) {
+    animOptions.detail = std::min(options.detail, 288);
+    animOptions.maxColors = std::min(options.maxColors, 28);
+    animOptions.simplifyTolerance = std::max(options.simplifyTolerance, 0.90);
+  } else if (count >= 12) {
     animOptions.detail = std::min(options.detail, 384);
     animOptions.maxColors = std::min(options.maxColors, 36);
     animOptions.simplifyTolerance = std::max(options.simplifyTolerance, 0.75);
@@ -373,7 +377,7 @@ geode::Result<int> importAnimatedGif(GifData const &gif,
     animOptions.simplifyTolerance = std::max(options.simplifyTolerance, 0.65);
   }
 
-  int const totalBudget = std::clamp(options.maxObjects, 256, 12000);
+  int const totalBudget = std::clamp(options.maxObjects, 256, 24000);
   int remainingBudget = totalBudget;
 
   std::unordered_set<int> usedGroups;

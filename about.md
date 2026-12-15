@@ -1,15 +1,16 @@
 # Drawing Tools for GD
 
-Draw straight into the level editor, or turn a GIF frame into polygon objects.
+Draw straight into the level editor, stamp custom objects, or turn images into polygon objects.
 
 ## Build tab
 
 The tool lives in a **Drawing Tools** tab in the editor's Build tab bar:
 
 - **Brush** - drag to paint a thick freehand stroke.
+- **Custom Brush** - enter a Geometry Dash object ID and stamp it along a stroke with adjustable spacing, scale, and angle.
 - **Polygon** - click points, then click the first point, press `Enter`, or hit
   **Finish** to fill the shape.
-- **GIF** - pick a `.gif`, choose a frame in the preview, and import it at the
+- **Image** - pick a PNG, JPEG, BMP, SVG, or GIF, choose a frame (for GIF) in the preview, and import it at the
   centre of the current view. **Cutout** removes the background and keeps the
   largest subject. Colours are reduced to a compact palette and baked as
   overlapping fills, with round blobs as circles and dark line art as smoothed

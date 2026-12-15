@@ -1,7 +1,14 @@
 #include "GifLoader.hpp"
 
 #include <stb_image.h>
+#define NANOSVG_IMPLEMENTATION
+#include <nanosvg.h>
+#define NANOSVGRAST_IMPLEMENTATION
+#include <nanosvgrast.h>
 
+#include <algorithm>
+#include <cctype>
+#include <cmath>
 #include <cstring>
 #include <utility>
 
@@ -22,6 +29,53 @@ geode::Result<GifData> decodeGif(std::uint8_t const* data, std::size_t size, std
 
     bool const isGif = size >= 6 &&
         (std::memcmp(data, "GIF87a", 6) == 0 || std::memcmp(data, "GIF89a", 6) == 0);
+
+    bool isSvg = false;
+    {
+        std::string lowerName = name;
+        std::transform(lowerName.begin(), lowerName.end(), lowerName.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        if (lowerName.ends_with(".svg")) {
+            isSvg = true;
+        } else {
+            std::string head(reinterpret_cast<char const*>(data), std::min<std::size_t>(size, 512));
+            if (head.find("<svg") != std::string::npos) isSvg = true;
+        }
+    }
+
+    if (isSvg) {
+        std::string svgText(reinterpret_cast<char const*>(data), size);
+        NSVGimage* svgImg = nsvgParse(svgText.data(), "px", 96.0f);
+        if (!svgImg || svgImg->width <= 0.f || svgImg->height <= 0.f) {
+            if (svgImg) nsvgDelete(svgImg);
+            return Err("Could not parse SVG file.");
+        }
+        float const maxSide = std::max(svgImg->width, svgImg->height);
+        float const targetSide = std::clamp(maxSide, 256.f, 768.f);
+        float const scale = targetSide / maxSide;
+        int const w = std::max(1, static_cast<int>(std::lround(svgImg->width * scale)));
+        int const h = std::max(1, static_cast<int>(std::lround(svgImg->height * scale)));
+        NSVGrasterizer* rast = nsvgCreateRasterizer();
+        if (!rast) {
+            nsvgDelete(svgImg);
+            return Err("Could not initialize SVG rasterizer.");
+        }
+        Image image;
+        image.width = w;
+        image.height = h;
+        image.rgba.resize(static_cast<std::size_t>(w) * h * 4, 0);
+        nsvgRasterize(rast, svgImg, 0.f, 0.f, scale, image.rgba.data(), w, h, w * 4);
+        nsvgDeleteRasterizer(rast);
+        nsvgDelete(svgImg);
+
+        GifData result;
+        result.width = w;
+        result.height = h;
+        result.name = std::move(name);
+        result.frames.push_back(std::move(image));
+        result.frameDelaysMs.push_back(100);
+        return Ok(std::move(result));
+    }
 
     if (isGif) {
         pixels = stbi_load_gif_from_memory(

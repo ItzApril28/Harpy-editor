@@ -7,6 +7,7 @@
 #include "../draw/DrawLayer.hpp"
 #include "../gif/GifLoader.hpp"
 #include "../ui/GifImportPopup.hpp"
+#include "../ui/CustomBrushPopup.hpp"
 #include "../ui/TextImportPopup.hpp"
 
 #include <string>
@@ -29,6 +30,7 @@ struct EditorUIHook : Modify<EditorUIHook, EditorUI> {
   struct Fields {
     dt::DrawLayer *drawLayer = nullptr;
     CCScale9Sprite *brushBg = nullptr;
+    CCScale9Sprite *customBrushBg = nullptr;
     CCScale9Sprite *lineBg = nullptr;
     CCScale9Sprite *curveBg = nullptr;
     CCScale9Sprite *lassoBg = nullptr;
@@ -103,6 +105,15 @@ struct EditorUIHook : Modify<EditorUIHook, EditorUI> {
         "brush.png"_spr, "B", "drawing-tools-brush",
         [this](CCObject *) { this->toggleMode(dt::DrawLayer::Mode::Brush); },
         &m_fields->brushBg);
+
+    addButton("custom_brush.png"_spr, "Obj", "drawing-tools-custom-brush",
+              [this](CCObject *) {
+                if (auto *popup = dt::CustomBrushPopup::create([this](bool enable) {
+                      if (enable && m_fields->drawLayer)
+                        m_fields->drawLayer->setMode(dt::DrawLayer::Mode::CustomBrush);
+                      this->updateToolbar();
+                    })) popup->show();
+              }, &m_fields->customBrushBg);
 
     addButton(
         "line.png"_spr, "L", "drawing-tools-line",
@@ -213,7 +224,8 @@ struct EditorUIHook : Modify<EditorUIHook, EditorUI> {
                          "Eraser: drag to delete | Eyedropper: pick colour.\n"
                          "Mirror: flip strokes across view centre.\n"
                          "Text: bake Google Fonts to polygons.\n"
-                         "Image: import PNG, JPEG, or GIF.\n"
+                         "Image: import PNG, JPEG, GIF, or SVG.\n"
+                         "Custom Brush: stamp any object ID along a stroke.\n"
                          "Alt = grid snap, Shift = axis/circle snap.",
                          "OK", nullptr, nullptr, false);
     if (popup)
@@ -318,6 +330,7 @@ struct EditorUIHook : Modify<EditorUIHook, EditorUI> {
     };
 
     setHighlight(m_fields->brushBg, mode == dt::DrawLayer::Mode::Brush);
+    setHighlight(m_fields->customBrushBg, mode == dt::DrawLayer::Mode::CustomBrush);
     setHighlight(m_fields->lineBg, mode == dt::DrawLayer::Mode::Line);
     setHighlight(m_fields->curveBg, mode == dt::DrawLayer::Mode::Curve);
     setHighlight(m_fields->lassoBg, mode == dt::DrawLayer::Mode::Lasso);
@@ -391,10 +404,11 @@ struct EditorUIHook : Modify<EditorUIHook, EditorUI> {
   void openGifPicker() {
     utils::file::FilePickOptions options;
     options.filters.push_back(
-        {"Image & GIF files", {"*.png", "*.jpg", "*.jpeg", "*.gif", "*.bmp"}});
+        {"Image files", {"*.png", "*.jpg", "*.jpeg", "*.gif", "*.bmp", "*.svg"}});
     options.filters.push_back({"PNG images", {"*.png"}});
     options.filters.push_back({"JPEG images", {"*.jpg", "*.jpeg"}});
     options.filters.push_back({"GIF animations", {"*.gif"}});
+    options.filters.push_back({"SVG images", {"*.svg"}});
 
     geode::async::spawn(
         utils::file::pick(utils::file::PickMode::OpenFile, std::move(options)),
