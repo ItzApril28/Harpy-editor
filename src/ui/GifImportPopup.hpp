@@ -9,15 +9,11 @@ namespace dt {
 
 // Shows the decoded GIF and lets the user pick a frame, then bakes that frame
 // into fill objects at the centre of the current editor view.
-class GifImportPopup : public FLAlertLayer {
+class GifImportPopup : public geode::Popup {
 public:
   static GifImportPopup *create(GifData data);
 
   bool init(GifData data);
-
-  ~GifImportPopup() override;
-  void registerWithTouchDispatcher() override;
-  void keyBackClicked() override;
 
 private:
   void refreshPreview();
@@ -52,7 +48,9 @@ private:
   cocos2d::CCSprite *m_preview = nullptr;
   cocos2d::CCLabelBMFont *m_frameLabel = nullptr;
   cocos2d::CCLabelBMFont *m_infoLabel = nullptr;
+  cocos2d::CCLabelBMFont *m_dimensionsLabel = nullptr;
   cocos2d::CCLabelBMFont *m_animFramesLabel = nullptr;
+  cocos2d::CCLabelBMFont *m_staticHintLabel = nullptr;
   cocos2d::CCLabelBMFont *m_tolLabel = nullptr;
   cocos2d::CCLabelBMFont *m_widthLabel = nullptr;
   cocos2d::CCNode *m_previewHolder = nullptr;
