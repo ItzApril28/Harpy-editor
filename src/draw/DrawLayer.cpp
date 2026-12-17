@@ -1,5 +1,7 @@
 #include "DrawLayer.hpp"
 
+#include "MagicSelect.hpp"
+#include "PaintBucket.hpp"
 #include "../geom/Geometry.hpp"
 
 #include <algorithm>
@@ -131,13 +133,49 @@ void DrawLayer::setMirror(bool enabled, double mirrorX) {
     this->updatePreview();
 }
 
+void DrawLayer::setStabilizer(bool enabled) {
+    m_stabilizer = enabled;
+    m_hasStabilizedPoint = false;
+}
+
 Vec2 DrawLayer::mirrorPoint(Vec2 const& point) const {
     return {2.0 * m_mirrorX - point.x, point.y};
+}
+
+Vec2 DrawLayer::applyStabilizer(Vec2 const& point) {
+    if (!m_hasStabilizedPoint) {
+        m_stabilizedPoint = point;
+        m_hasStabilizedPoint = true;
+        return point;
+    }
+    if (!m_stabilizer) {
+        m_stabilizedPoint = point;
+        return point;
+    }
+
+    double strength = 0.0;
+    if (auto* mod = Mod::get()) {
+        if (mod->hasSetting("brush-stabilizer")) {
+            strength = std::clamp(
+                mod->getSettingValue<double>("brush-stabilizer"), 0.0, 1.0);
+        }
+    }
+    if (strength <= 0.001) {
+        m_stabilizedPoint = point;
+        return point;
+    }
+
+    // A stronger stabilizer follows the cursor more slowly, pulling the line
+    // towards the previous smoothed point instead of jumping to every tap.
+    double const follow = 1.0 - 0.90 * strength;
+    m_stabilizedPoint = m_stabilizedPoint + (point - m_stabilizedPoint) * follow;
+    return m_stabilizedPoint;
 }
 
 void DrawLayer::clearState() {
     m_points.clear();
     m_dragging = false;
+    m_hasStabilizedPoint = false;
     if (m_preview) m_preview->clear();
 }
 
@@ -152,6 +190,17 @@ float DrawLayer::brushWidth() const {
         value = mod->getSettingValue<double>("brush-width");
     }
     return static_cast<float>(std::clamp(value, 0.5, 80.0));
+}
+
+double DrawLayer::selectTolerance() const {
+    double tolerance = 0.10;
+    if (auto* mod = Mod::get()) {
+        if (mod->hasSetting("magic-select-tolerance")) {
+            tolerance = static_cast<double>(
+                mod->getSettingValue<int64_t>("magic-select-tolerance")) / 100.0;
+        }
+    }
+    return std::clamp(tolerance, 0.0, 1.0);
 }
 
 cocos2d::ccColor3B DrawLayer::previewColor() const {
@@ -205,9 +254,24 @@ void DrawLayer::handleTouchStart(cocos2d::CCPoint const& point) {
         return;
     }
 
+    if (m_mode == Mode::PaintBucket) {
+        this->paintBucketAt(Vec2{point.x, point.y});
+        return;
+    }
+
+    if (m_mode == Mode::MagicSelect) {
+        m_points.clear();
+        m_points.emplace_back(point.x, point.y);
+        m_dragging = true;
+        this->updatePreview();
+        return;
+    }
+
     if (m_mode == Mode::Brush || m_mode == Mode::CustomBrush || m_mode == Mode::Lasso) {
         m_points.clear();
         m_points.emplace_back(snapped.x, snapped.y);
+        m_stabilizedPoint = m_points.back();
+        m_hasStabilizedPoint = true;
         m_dragging = true;
         this->updatePreview();
         return;
@@ -256,12 +320,21 @@ void DrawLayer::handleTouchMove(cocos2d::CCPoint const& point) {
         return;
     }
 
+    if (m_mode == Mode::MagicSelect) {
+        Vec2 const next{point.x, point.y};
+        if (m_points.empty() || next.distanceTo(m_points.back()) >= 3.0) {
+            m_points.push_back(next);
+            this->updatePreview();
+        }
+        return;
+    }
+
     if (m_points.empty()) return;
 
     auto const snapped = this->applySnapping(point, true);
 
     if (m_mode == Mode::Brush || m_mode == Mode::CustomBrush || m_mode == Mode::Lasso) {
-        Vec2 const next{snapped.x, snapped.y};
+        Vec2 const next = this->applyStabilizer(Vec2{snapped.x, snapped.y});
         double const minStep = (m_mode == Mode::Lasso) ? 2.5 : (m_mode == Mode::CustomBrush ? 4.0 : 1.0);
         if (next.distanceTo(m_points.back()) >= minStep) {
             m_points.push_back(next);
@@ -300,6 +373,14 @@ void DrawLayer::handleTouchEnd(cocos2d::CCPoint const& point) {
 
     if (m_mode == Mode::Eyedropper) {
         m_dragging = false;
+        return;
+    }
+
+    if (m_mode == Mode::MagicSelect) {
+        m_dragging = false;
+        this->magicSelectLoop(Vec2{point.x, point.y});
+        this->clearState();
+        this->updatePreview();
         return;
     }
 
@@ -530,6 +611,83 @@ void DrawLayer::pickColorAt(Vec2 const& point) {
     }
 }
 
+void DrawLayer::paintBucketAt(Vec2 const& point) {
+    auto* editorLayer = LevelEditorLayer::get();
+    if (!editorLayer) return;
+
+    if (auto* mod = Mod::get()) {
+        m_colorID = static_cast<int>(mod->getSettingValue<int64_t>("brush-color-id"));
+    }
+
+    auto result = paintBucketFill(editorLayer, point, m_colorID, m_mirror, m_mirrorX);
+    if (!result) {
+        Notification::create(result.unwrapErr(), NotificationIcon::Error)->show();
+        return;
+    }
+    Notification::create(
+        fmt::format("Filled {} objects", result.unwrap()),
+        NotificationIcon::Success
+    )->show();
+}
+
+void DrawLayer::magicSelectAtPoint(Vec2 const& point) {
+    auto* editorLayer = LevelEditorLayer::get();
+    if (!editorLayer) return;
+
+    auto result = magicSelectAt(editorLayer, point, this->selectTolerance());
+    if (!result) {
+        Notification::create(result.unwrapErr(), NotificationIcon::Error)->show();
+        return;
+    }
+    int const count = result.unwrap();
+    if (count > 0) {
+        Notification::create(
+            fmt::format("Magic Select: {} objects", count),
+            NotificationIcon::Success
+        )->show();
+    } else {
+        Notification::create("Nothing selected.", NotificationIcon::Warning)->show();
+    }
+}
+
+void DrawLayer::magicSelectLoop(Vec2 const& fallbackPoint) {
+    auto* editorLayer = LevelEditorLayer::get();
+    if (!editorLayer) return;
+
+    std::vector<Vec2> const loop = m_points;
+    Vec2 clickPoint = fallbackPoint;
+    if (!loop.empty()) clickPoint = loop.front();
+
+    double twiceArea = 0.0;
+    if (loop.size() >= 3) {
+        for (size_t i = 0; i < loop.size(); ++i)
+            twiceArea += loop[i].cross(loop[(i + 1) % loop.size()]);
+    }
+    double const area = std::abs(twiceArea) * 0.5;
+
+    // A quick tap is the colour-connected Magic Wand. A deliberate loop is a
+    // lasso that selects every object whose centre it surrounds.
+    if (loop.size() >= 4 && area >= 64.0) {
+        auto result = selectObjectsInPolygon(editorLayer, loop);
+        if (!result) {
+            Notification::create(result.unwrapErr(), NotificationIcon::Error)->show();
+            return;
+        }
+        int const count = result.unwrap();
+        if (count > 0) {
+            Notification::create(
+                fmt::format("Selected {} objects", count),
+                NotificationIcon::Success
+            )->show();
+        } else {
+            Notification::create("No objects inside the loop.", NotificationIcon::Warning)->show();
+        }
+        return;
+    }
+
+    this->magicSelectAtPoint(clickPoint);
+}
+
 void DrawLayer::eraseAt(Vec2 const& point) {
     auto* editorLayer = LevelEditorLayer::get();
     if (!editorLayer || !editorLayer->m_objects) return;
@@ -613,7 +771,8 @@ void DrawLayer::updatePreview() {
     if (!m_preview) return;
     m_preview->clear();
 
-    if (m_mirror && m_mode != Mode::None && m_mode != Mode::Eraser && m_mode != Mode::Eyedropper) {
+    if (m_mirror && m_mode != Mode::None && m_mode != Mode::Eraser &&
+        m_mode != Mode::Eyedropper && m_mode != Mode::MagicSelect) {
         m_preview->drawSegment(
             {static_cast<float>(m_mirrorX), -4000.f},
             {static_cast<float>(m_mirrorX), 4000.f},
@@ -626,6 +785,18 @@ void DrawLayer::updatePreview() {
         if (!m_dragging) return;
         float const radius = std::max(10.0f, this->brushWidth() * 1.5f);
         m_preview->drawCircle(toCCPoint(m_eraserPos), radius, ccc4f(1.0f, 0.25f, 0.25f, 0.25f), 1.5f, ccc4f(1.0f, 0.35f, 0.35f, 0.9f), 24);
+        return;
+    }
+
+    if (m_mode == Mode::MagicSelect) {
+        if (m_points.empty()) return;
+        ccColor4F const selectColor = ccc4f(0.45f, 0.90f, 1.0f, 0.92f);
+        for (size_t i = 0; i + 1 < m_points.size(); ++i) {
+            m_preview->drawSegment(toCCPoint(m_points[i]), toCCPoint(m_points[i + 1]), 1.2f, selectColor);
+        }
+        for (auto const& pt : m_points) {
+            m_preview->drawDot(toCCPoint(pt), 2.5f, selectColor);
+        }
         return;
     }
 

@@ -6,7 +6,10 @@ A Geode mod for Geometry Dash's level editor that adds drawing tools, custom obj
 
 ## Features
 
-- **Drawing Tools**: Freehand **Brush**, **Line**, smooth **Curve**, **Lasso** fill, **Polygon** fill, **Ellipse / Circle**, **Eraser**, **Eyedropper**, and **Mirror** symmetry (`Alt` = grid snap, `Shift` = axis/circle snap).
+- **Drawing Tools**: Freehand **Brush**, **Line**, smooth **Curve**, **Lasso** fill, **Polygon** fill, **Ellipse / Circle**, **Paint Bucket**, **Eraser**, **Eyedropper**, and **Mirror** symmetry (`Alt` = grid snap, `Shift` = axis/circle snap).
+- **Paint Bucket**: Click inside an empty area enclosed by strokes or objects to fill it with the current colour channel as new fill objects (one undo step).
+- **Magic Select**: Click an object to select it and every touching object with the same colour, or drag a loop to select all objects whose centres lie inside it.
+- **Stroke Stabilizer**: Smooths freehand **Brush**, **Lasso**, and **Custom Brush** strokes; toggle it from the toolbar and tune its strength in Settings.
 - **Text to Polygons**: Search and download fonts directly from Google Fonts, preview the selected font, and bake text into grouped GD triangles.
 - **Custom Object Brush**: Choose a Geometry Dash object ID, spacing, scale, and angle behavior, then stamp it along a stroke.
 - **Image Importer**: Import PNG, JPEG, BMP, SVG, and animated GIFs with **Cutout** background removal, an interactive **Edit Mask** (Magic Wand) editor, live **Tolerance** adjustment, up to 60 animation frames, and configurable object limits.

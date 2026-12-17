@@ -2630,7 +2630,7 @@ bool loopsToPolygons(std::vector<std::vector<Vec2>> rawLoops,
     Bounds const rawBounds = boundsOf(raw);
     double const rawSpan = std::hypot(rawBounds.maxX - rawBounds.minX,
                                       rawBounds.maxY - rawBounds.minY);
-    double const baseEps = std::max(options.simplifyTolerance, 0.85);
+    double const baseEps = std::max(options.simplifyTolerance, options.simplifyFloor);
     double const localEps = std::min(baseEps, rawSpan * 0.22);
     auto simplified =
         alreadySimplified
@@ -2860,7 +2860,7 @@ bool labelsToPolygons(std::vector<int> const &labels, int width, int height,
       curV = nextV;
     }
 
-    double const eps = std::max(options.simplifyTolerance, 0.85);
+    double const eps = std::max(options.simplifyTolerance, options.simplifyFloor);
     Bounds const arcBounds = boundsOf(arc.points);
     double const arcSpan = std::hypot(arcBounds.maxX - arcBounds.minX,
                                       arcBounds.maxY - arcBounds.minY);

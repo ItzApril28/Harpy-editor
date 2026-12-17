@@ -38,7 +38,10 @@ struct EditorUIHook : Modify<EditorUIHook, EditorUI> {
     CCScale9Sprite *ellipseBg = nullptr;
     CCScale9Sprite *eraserBg = nullptr;
     CCScale9Sprite *eyedropperBg = nullptr;
+    CCScale9Sprite *paintBucketBg = nullptr;
+    CCScale9Sprite *magicSelectBg = nullptr;
     CCScale9Sprite *mirrorBg = nullptr;
+    CCScale9Sprite *stabilizerBg = nullptr;
     CCMenuItemSpriteExtra *finishButton = nullptr;
     bool drawingTouch = false;
   };
@@ -141,6 +144,13 @@ struct EditorUIHook : Modify<EditorUIHook, EditorUI> {
         &m_fields->ellipseBg);
 
     addButton(
+        "paint_bucket.png"_spr, "Fill", "drawing-tools-paint-bucket",
+        [this](CCObject *) {
+          this->toggleMode(dt::DrawLayer::Mode::PaintBucket);
+        },
+        &m_fields->paintBucketBg);
+
+    addButton(
         "eraser.png"_spr, "E", "drawing-tools-eraser",
         [this](CCObject *) { this->toggleMode(dt::DrawLayer::Mode::Eraser); },
         &m_fields->eraserBg);
@@ -153,8 +163,20 @@ struct EditorUIHook : Modify<EditorUIHook, EditorUI> {
         &m_fields->eyedropperBg);
 
     addButton(
+        "magic_select.png"_spr, "Magic", "drawing-tools-magic-select",
+        [this](CCObject *) {
+          this->toggleMode(dt::DrawLayer::Mode::MagicSelect);
+        },
+        &m_fields->magicSelectBg);
+
+    addButton(
         "mirror.png"_spr, "Mir", "drawing-tools-mirror",
         [this](CCObject *) { this->toggleMirror(); }, &m_fields->mirrorBg);
+
+    addButton(
+        "stabilizer.png"_spr, "Stab", "drawing-tools-stabilizer",
+        [this](CCObject *) { this->toggleStabilizer(); },
+        &m_fields->stabilizerBg);
 
     m_fields->finishButton =
         addButton("finish.png"_spr, "OK", "drawing-tools-finish",
@@ -222,6 +244,9 @@ struct EditorUIHook : Modify<EditorUIHook, EditorUI> {
         createQuickPopup("Drawing Tools",
                          "Brush / Line / Curve / Lasso / Polygon / Ellipse.\n"
                          "Eraser: drag to delete | Eyedropper: pick colour.\n"
+                         "Paint Bucket: click inside a closed area to fill it.\n"
+                         "Magic Select: click an object, or drag a loop around objects.\n"
+                         "Stabilizer: smooths freehand strokes (strength in Settings).\n"
                          "Mirror: flip strokes across view centre.\n"
                          "Text: bake Google Fonts to polygons.\n"
                          "Image: import PNG, JPEG, GIF, or SVG.\n"
@@ -311,6 +336,13 @@ struct EditorUIHook : Modify<EditorUIHook, EditorUI> {
     this->updateToolbar();
   }
 
+  void toggleStabilizer() {
+    if (!m_fields->drawLayer)
+      return;
+    m_fields->drawLayer->setStabilizer(!m_fields->drawLayer->isStabilizer());
+    this->updateToolbar();
+  }
+
   void updateToolbar() {
     if (!m_fields->drawLayer)
       return;
@@ -341,7 +373,16 @@ struct EditorUIHook : Modify<EditorUIHook, EditorUI> {
     setHighlight(m_fields->eyedropperBg,
                  mode == dt::DrawLayer::Mode::Eyedropper,
                  ccc3(255, 230, 110));
+    setHighlight(m_fields->paintBucketBg,
+                 mode == dt::DrawLayer::Mode::PaintBucket,
+                 ccc3(255, 200, 110));
+    setHighlight(m_fields->magicSelectBg,
+                 mode == dt::DrawLayer::Mode::MagicSelect,
+                 ccc3(190, 140, 255));
     setHighlight(m_fields->mirrorBg, m_fields->drawLayer->isMirror(),
+                 ccc3(100, 220, 255));
+    setHighlight(m_fields->stabilizerBg,
+                 m_fields->drawLayer->isStabilizer(),
                  ccc3(100, 220, 255));
   }
 

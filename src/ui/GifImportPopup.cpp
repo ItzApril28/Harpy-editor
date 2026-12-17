@@ -3,6 +3,8 @@
 #include "../geom/MagicWandPopup.hpp"
 #include "../gif/GifImporter.hpp"
 
+#include <Geode/ui/NineSlice.hpp>
+
 #include <algorithm>
 #include <cmath>
 
@@ -21,7 +23,7 @@ GifImportPopup *GifImportPopup::create(GifData data) {
 }
 
 bool GifImportPopup::init(GifData data) {
-  if (!Popup::init(488.0f, 356.0f))
+  if (!Popup::init(452.0f, 288.0f))
     return false;
   if (data.frames.empty())
     return false;
@@ -53,68 +55,68 @@ bool GifImportPopup::init(GifData data) {
 
   auto const size = m_mainLayer->getContentSize();
   float const cx = size.width * 0.5f;
-  float const cardsY = 216.0f;
-  float const leftColX = cx - 154.0f;
-  float const rightColX = cx + 154.0f;
+  float const cardsY = 171.0f;
+  float const leftColX = cx - 146.0f;
+  float const rightColX = cx + 146.0f;
 
   // --- Left Card: Vectorize & Mask ---
-  auto *leftCard = CCScale9Sprite::create("square02b_001.png");
+  auto *leftCard = geode::NineSlice::create("square02b_001.png", {0, 0, 80, 80});
   leftCard->setColor({28, 18, 12});
   leftCard->setOpacity(115);
-  leftCard->setContentSize({132.0f, 188.0f});
+  leftCard->setContentSize({126.0f, 142.0f});
   leftCard->setPosition({leftColX, cardsY});
   m_mainLayer->addChild(leftCard);
 
   auto *leftHeader = CCLabelBMFont::create("Vectorize", "goldFont.fnt");
-  leftHeader->setScale(0.42f);
-  leftHeader->setPosition({leftColX, 297.0f});
+  leftHeader->setScale(0.38f);
+  leftHeader->setPosition({leftColX, 229.0f});
   m_mainLayer->addChild(leftHeader);
 
   // --- Center Card: Preview Viewport ---
-  auto *centerCard = CCScale9Sprite::create("square02b_001.png");
+  auto *centerCard = geode::NineSlice::create("square02b_001.png", {0, 0, 80, 80});
   centerCard->setColor({28, 18, 12});
   centerCard->setOpacity(115);
-  centerCard->setContentSize({164.0f, 188.0f});
+  centerCard->setContentSize({146.0f, 142.0f});
   centerCard->setPosition({cx, cardsY});
   m_mainLayer->addChild(centerCard);
 
-  auto *previewBg = CCScale9Sprite::create("square02b_001.png");
+  auto *previewBg = geode::NineSlice::create("square02b_001.png", {0, 0, 80, 80});
   previewBg->setColor({16, 20, 30});
   previewBg->setOpacity(230);
-  previewBg->setContentSize({148.0f, 148.0f});
-  previewBg->setPosition({cx, 230.0f});
+  previewBg->setContentSize({112.0f, 112.0f});
+  previewBg->setPosition({cx, 182.0f});
   m_mainLayer->addChild(previewBg);
 
   m_previewHolder = CCNode::create();
-  m_previewHolder->setContentSize({142.0f, 142.0f});
+  m_previewHolder->setContentSize({106.0f, 106.0f});
   m_previewHolder->setAnchorPoint({0.5f, 0.5f});
-  m_previewHolder->setPosition({cx, 230.0f});
+  m_previewHolder->setPosition({cx, 182.0f});
   m_mainLayer->addChild(m_previewHolder, 2);
 
   m_frameLabel = CCLabelBMFont::create("Frame 1 / 1", "goldFont.fnt");
-  m_frameLabel->setScale(0.44f);
-  m_frameLabel->setPosition({cx, 142.0f});
+  m_frameLabel->setScale(0.40f);
+  m_frameLabel->setPosition({cx, 112.0f});
   m_mainLayer->addChild(m_frameLabel);
 
   // --- Right Card: Output & Info ---
-  auto *rightCard = CCScale9Sprite::create("square02b_001.png");
+  auto *rightCard = geode::NineSlice::create("square02b_001.png", {0, 0, 80, 80});
   rightCard->setColor({28, 18, 12});
   rightCard->setOpacity(115);
-  rightCard->setContentSize({132.0f, 188.0f});
+  rightCard->setContentSize({126.0f, 142.0f});
   rightCard->setPosition({rightColX, cardsY});
   m_mainLayer->addChild(rightCard);
 
   auto *rightHeader = CCLabelBMFont::create("Output", "goldFont.fnt");
-  rightHeader->setScale(0.42f);
-  rightHeader->setPosition({rightColX, 297.0f});
+  rightHeader->setScale(0.38f);
+  rightHeader->setPosition({rightColX, 229.0f});
   m_mainLayer->addChild(rightHeader);
 
   // --- Bottom Animation Bar Card ---
-  auto *animCard = CCScale9Sprite::create("square02b_001.png");
+  auto *animCard = geode::NineSlice::create("square02b_001.png", {0, 0, 80, 80});
   animCard->setColor({28, 18, 12});
   animCard->setOpacity(115);
-  animCard->setContentSize({440.0f, 44.0f});
-  animCard->setPosition({cx, 84.0f});
+  animCard->setContentSize({420.0f, 38.0f});
+  animCard->setPosition({cx, 77.0f});
   m_mainLayer->addChild(animCard);
 
   auto *menu = CCMenu::create();
@@ -124,18 +126,18 @@ bool GifImportPopup::init(GifData data) {
   // Frame navigation arrows inside center card
   auto *previousSprite =
       CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
-  previousSprite->setScale(0.46f);
+  previousSprite->setScale(0.42f);
   auto *previousButton = CCMenuItemExt::createSpriteExtra(
       previousSprite, [this](CCObject *) { this->onPrevious(nullptr); });
-  previousButton->setPosition({cx - 62.0f, 142.0f});
+  previousButton->setPosition({cx - 48.0f, 112.0f});
   menu->addChild(previousButton);
 
   auto *nextSprite = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
   nextSprite->setFlipX(true);
-  nextSprite->setScale(0.46f);
+  nextSprite->setScale(0.42f);
   auto *nextButton = CCMenuItemExt::createSpriteExtra(
       nextSprite, [this](CCObject *) { this->onNext(nullptr); });
-  nextButton->setPosition({cx + 62.0f, 142.0f});
+  nextButton->setPosition({cx + 48.0f, 112.0f});
   menu->addChild(nextButton);
 
   if (m_gif.frames.size() <= 1) {
@@ -145,51 +147,51 @@ bool GifImportPopup::init(GifData data) {
     nextButton->setOpacity(80);
   }
 
-  // Left card controls (uniform 114px width)
-  m_cutoutBtnSprite = ButtonSprite::create("Cutout: Off", 114, true,
+  // Left card controls
+  m_cutoutBtnSprite = ButtonSprite::create("Cutout: Off", 110, true,
                                            "bigFont.fnt", "GJ_button_05.png",
-                                           26.0f, 0.36f);
+                                           22.0f, 0.32f);
   auto *cutoutButton = CCMenuItemExt::createSpriteExtra(
       m_cutoutBtnSprite, [this](CCObject *) { this->onToggleCutout(nullptr); });
-  cutoutButton->setPosition({leftColX, 268.0f});
+  cutoutButton->setPosition({leftColX, 202.0f});
   menu->addChild(cutoutButton);
 
-  auto *editMaskSprite = ButtonSprite::create("Edit Mask", 114, true,
+  auto *editMaskSprite = ButtonSprite::create("Edit Mask", 110, true,
                                               "bigFont.fnt", "GJ_button_04.png",
-                                              26.0f, 0.36f);
+                                              22.0f, 0.32f);
   auto *editMaskButton = CCMenuItemExt::createSpriteExtra(
       editMaskSprite, [this](CCObject *) { this->onEditMask(nullptr); });
-  editMaskButton->setPosition({leftColX, 234.0f});
+  editMaskButton->setPosition({leftColX, 176.0f});
   menu->addChild(editMaskButton);
 
-  auto *tolPill = CCScale9Sprite::create("square02b_001.png");
+  auto *tolPill = geode::NineSlice::create("square02b_001.png", {0, 0, 80, 80});
   tolPill->setColor({18, 12, 8});
   tolPill->setOpacity(145);
-  tolPill->setContentSize({114.0f, 24.0f});
-  tolPill->setPosition({leftColX, 198.0f});
+  tolPill->setContentSize({110.0f, 22.0f});
+  tolPill->setPosition({leftColX, 150.0f});
   m_mainLayer->addChild(tolPill, 1);
 
   auto *lessTolSprite =
       CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
-  lessTolSprite->setScale(0.40f);
+  lessTolSprite->setScale(0.38f);
   auto *lessTolBtn = CCMenuItemExt::createSpriteExtra(
       lessTolSprite, [this](CCObject *) { this->onLessTolerance(nullptr); });
-  lessTolBtn->setPosition({leftColX - 44.0f, 198.0f});
+  lessTolBtn->setPosition({leftColX - 42.0f, 150.0f});
   menu->addChild(lessTolBtn);
 
   m_tolLabel = CCLabelBMFont::create(
       fmt::format("Tol: {}", m_colorTolerance).c_str(), "goldFont.fnt");
-  m_tolLabel->setScale(0.40f);
-  m_tolLabel->setPosition({leftColX, 198.0f});
+  m_tolLabel->setScale(0.36f);
+  m_tolLabel->setPosition({leftColX, 150.0f});
   m_mainLayer->addChild(m_tolLabel, 2);
 
   auto *moreTolSprite =
       CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
   moreTolSprite->setFlipX(true);
-  moreTolSprite->setScale(0.40f);
+  moreTolSprite->setScale(0.38f);
   auto *moreTolBtn = CCMenuItemExt::createSpriteExtra(
       moreTolSprite, [this](CCObject *) { this->onMoreTolerance(nullptr); });
-  moreTolBtn->setPosition({leftColX + 44.0f, 198.0f});
+  moreTolBtn->setPosition({leftColX + 42.0f, 150.0f});
   menu->addChild(moreTolBtn);
 
   char const *limitText =
@@ -198,80 +200,80 @@ bool GifImportPopup::init(GifData data) {
           : (m_maxObjects >= 24000
                  ? "Limit: 24k"
                  : (m_maxObjects >= 12000 ? "Limit: 12k" : "Limit: 5k"));
-  m_limitBtnSprite = ButtonSprite::create(limitText, 114, true, "bigFont.fnt",
-                                          "GJ_button_05.png", 26.0f, 0.33f);
+  m_limitBtnSprite = ButtonSprite::create(limitText, 110, true, "bigFont.fnt",
+                                          "GJ_button_05.png", 22.0f, 0.30f);
   auto *limitBtn = CCMenuItemExt::createSpriteExtra(
       m_limitBtnSprite, [this](CCObject *) { this->onCycleLimit(nullptr); });
-  limitBtn->setPosition({leftColX, 162.0f});
+  limitBtn->setPosition({leftColX, 124.0f});
   menu->addChild(limitBtn);
 
-  // Right card controls (uniform 114px width)
-  m_colorBtnSprite = ButtonSprite::create("HSV Color", 114, true,
+  // Right card controls
+  m_colorBtnSprite = ButtonSprite::create("HSV Color", 110, true,
                                           "bigFont.fnt", "GJ_button_05.png",
-                                          26.0f, 0.36f);
+                                          22.0f, 0.32f);
   auto *colorButton = CCMenuItemExt::createSpriteExtra(
       m_colorBtnSprite, [this](CCObject *) { this->onToggleColor(nullptr); });
-  colorButton->setPosition({rightColX, 268.0f});
+  colorButton->setPosition({rightColX, 202.0f});
   menu->addChild(colorButton);
 
-  auto *widthPill = CCScale9Sprite::create("square02b_001.png");
+  auto *widthPill = geode::NineSlice::create("square02b_001.png", {0, 0, 80, 80});
   widthPill->setColor({18, 12, 8});
   widthPill->setOpacity(145);
-  widthPill->setContentSize({114.0f, 24.0f});
-  widthPill->setPosition({rightColX, 234.0f});
+  widthPill->setContentSize({110.0f, 22.0f});
+  widthPill->setPosition({rightColX, 176.0f});
   m_mainLayer->addChild(widthPill, 1);
 
   auto *lessWidthSprite =
       CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
-  lessWidthSprite->setScale(0.40f);
+  lessWidthSprite->setScale(0.38f);
   auto *lessWidthBtn = CCMenuItemExt::createSpriteExtra(
       lessWidthSprite, [this](CCObject *) { this->onLessWidth(nullptr); });
-  lessWidthBtn->setPosition({rightColX - 44.0f, 234.0f});
+  lessWidthBtn->setPosition({rightColX - 42.0f, 176.0f});
   menu->addChild(lessWidthBtn);
 
   m_widthLabel = CCLabelBMFont::create(
       fmt::format("W: {}", static_cast<int>(m_widthUnits)).c_str(),
       "goldFont.fnt");
-  m_widthLabel->setScale(0.40f);
-  m_widthLabel->setPosition({rightColX, 234.0f});
+  m_widthLabel->setScale(0.36f);
+  m_widthLabel->setPosition({rightColX, 176.0f});
   m_mainLayer->addChild(m_widthLabel, 2);
 
   auto *moreWidthSprite =
       CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
   moreWidthSprite->setFlipX(true);
-  moreWidthSprite->setScale(0.40f);
+  moreWidthSprite->setScale(0.38f);
   auto *moreWidthBtn = CCMenuItemExt::createSpriteExtra(
       moreWidthSprite, [this](CCObject *) { this->onMoreWidth(nullptr); });
-  moreWidthBtn->setPosition({rightColX + 44.0f, 234.0f});
+  moreWidthBtn->setPosition({rightColX + 42.0f, 176.0f});
   menu->addChild(moreWidthBtn);
 
-  auto *infoBox = CCScale9Sprite::create("square02b_001.png");
+  auto *infoBox = geode::NineSlice::create("square02b_001.png", {0, 0, 80, 80});
   infoBox->setColor({18, 12, 8});
   infoBox->setOpacity(110);
-  infoBox->setContentSize({114.0f, 54.0f});
-  infoBox->setPosition({rightColX, 178.0f});
+  infoBox->setContentSize({110.0f, 50.0f});
+  infoBox->setPosition({rightColX, 139.0f});
   m_mainLayer->addChild(infoBox, 1);
 
   m_infoLabel = CCLabelBMFont::create("", "chatFont.fnt");
-  m_infoLabel->setScale(0.52f);
+  m_infoLabel->setScale(0.46f);
   m_infoLabel->setOpacity(235);
-  m_infoLabel->setPosition({rightColX, 189.0f});
+  m_infoLabel->setPosition({rightColX, 149.0f});
   m_mainLayer->addChild(m_infoLabel, 2);
 
   m_dimensionsLabel = CCLabelBMFont::create("", "goldFont.fnt");
-  m_dimensionsLabel->setScale(0.34f);
+  m_dimensionsLabel->setScale(0.32f);
   m_dimensionsLabel->setOpacity(210);
-  m_dimensionsLabel->setPosition({rightColX, 168.0f});
+  m_dimensionsLabel->setPosition({rightColX, 129.0f});
   m_mainLayer->addChild(m_dimensionsLabel, 2);
 
   // Animation Bar Controls
-  m_animateBtnSprite = ButtonSprite::create("Animate: Off", 118, true,
+  m_animateBtnSprite = ButtonSprite::create("Animate: Off", 112, true,
                                             "bigFont.fnt", "GJ_button_05.png",
-                                            26.0f, 0.36f);
+                                            22.0f, 0.32f);
   auto *animateButton = CCMenuItemExt::createSpriteExtra(
       m_animateBtnSprite,
       [this](CCObject *) { this->onToggleAnimate(nullptr); });
-  animateButton->setPosition({cx - 148.0f, 84.0f});
+  animateButton->setPosition({cx - 140.0f, 77.0f});
   menu->addChild(animateButton);
   if (m_gif.frames.size() <= 1) {
     animateButton->setEnabled(false);
@@ -279,35 +281,35 @@ bool GifImportPopup::init(GifData data) {
   }
 
   m_animFramesLabel = CCLabelBMFont::create("Frames: 12", "goldFont.fnt");
-  m_animFramesLabel->setScale(0.40f);
-  m_animFramesLabel->setPosition({cx + 68.0f, 95.0f});
+  m_animFramesLabel->setScale(0.36f);
+  m_animFramesLabel->setPosition({cx + 68.0f, 85.0f});
   m_mainLayer->addChild(m_animFramesLabel, 2);
 
   m_animFramesSlider = Slider::create(
-      this, menu_selector(GifImportPopup::onAnimFramesSlider), 0.72f);
-  m_animFramesSlider->setPosition({cx + 68.0f, 75.0f});
+      this, menu_selector(GifImportPopup::onAnimFramesSlider), 0.66f);
+  m_animFramesSlider->setPosition({cx + 68.0f, 67.0f});
   m_mainLayer->addChild(m_animFramesSlider, 5);
 
   m_staticHintLabel = CCLabelBMFont::create(
       "Single-frame image (animation disabled)", "chatFont.fnt");
-  m_staticHintLabel->setScale(0.56f);
+  m_staticHintLabel->setScale(0.50f);
   m_staticHintLabel->setOpacity(165);
-  m_staticHintLabel->setPosition({cx + 68.0f, 84.0f});
+  m_staticHintLabel->setPosition({cx + 68.0f, 77.0f});
   m_mainLayer->addChild(m_staticHintLabel, 2);
 
   // Bottom Action Buttons
-  auto *importSprite = ButtonSprite::create("Import", 124, true, "bigFont.fnt",
-                                            "GJ_button_01.png", 30.0f, 0.50f);
+  auto *importSprite = ButtonSprite::create("Import", 120, true, "bigFont.fnt",
+                                            "GJ_button_01.png", 28.0f, 0.46f);
   auto *importButton = CCMenuItemExt::createSpriteExtra(
       importSprite, [this](CCObject *) { this->onImport(nullptr); });
-  importButton->setPosition({cx - 72.0f, 32.0f});
+  importButton->setPosition({cx - 64.0f, 22.0f});
   menu->addChild(importButton);
 
-  auto *cancelSprite = ButtonSprite::create("Cancel", 124, true, "bigFont.fnt",
-                                            "GJ_button_06.png", 30.0f, 0.50f);
+  auto *cancelSprite = ButtonSprite::create("Cancel", 120, true, "bigFont.fnt",
+                                            "GJ_button_06.png", 28.0f, 0.46f);
   auto *cancelButton = CCMenuItemExt::createSpriteExtra(
       cancelSprite, [this](CCObject *) { this->onCancel(nullptr); });
-  cancelButton->setPosition({cx + 72.0f, 32.0f});
+  cancelButton->setPosition({cx + 64.0f, 22.0f});
   menu->addChild(cancelButton);
 
   this->updateAnimateUI();
@@ -447,6 +449,8 @@ void GifImportPopup::updateAnimateUI() {
   if (m_animFramesSlider) {
     bool const enableSlider = m_animate && isMultiFrame;
     m_animFramesSlider->setVisible(enableSlider);
+    float const sliderX = m_mainLayer->getContentSize().width * 0.5f + 68.0f;
+    m_animFramesSlider->setPosition({sliderX, enableSlider ? 67.0f : -1000.0f});
     float const norm =
         isMultiFrame
             ? static_cast<float>(m_animateFrames - 1) /
@@ -536,12 +540,16 @@ void GifImportPopup::refreshPreview() {
   }
 
   if (m_preview) {
+    auto const holderSize = m_previewHolder
+                                ? m_previewHolder->getContentSize()
+                                : CCSize{106.0f, 106.0f};
     auto const contentSize = m_preview->getContentSize();
     float const scale =
-        std::min(138.0f / std::max(1.0f, contentSize.width),
-                 138.0f / std::max(1.0f, contentSize.height));
+        std::min((holderSize.width - 2.0f) / std::max(1.0f, contentSize.width),
+                 (holderSize.height - 2.0f) / std::max(1.0f, contentSize.height));
     m_preview->setScale(scale);
-    m_preview->setPosition({71.0f, 71.0f});
+    m_preview->setPosition(
+        {holderSize.width * 0.5f, holderSize.height * 0.5f});
     m_previewHolder->addChild(m_preview);
   }
 

@@ -6,6 +6,7 @@
 #define STB_TRUETYPE_IMPLEMENTATION
 #include <stb_truetype.h>
 
+#include <Geode/ui/NineSlice.hpp>
 #include <Geode/utils/async.hpp>
 #include <Geode/utils/file.hpp>
 #include <Geode/utils/web.hpp>
@@ -335,7 +336,7 @@ TextImportPopup *TextImportPopup::create() {
 }
 
 bool TextImportPopup::init() {
-  if (!Popup::init(424.f, 318.f))
+  if (!Popup::init(400.f, 280.f))
     return false;
 
   this->setTitle("Text to Polygons");
@@ -345,7 +346,7 @@ bool TextImportPopup::init() {
 
   // 1. Primary text input
   m_textInput =
-      geode::TextInput::create(376.f, "Enter text to bake...", "bigFont.fnt");
+      geode::TextInput::create(344.f, "Enter text to bake...", "bigFont.fnt");
   m_textInput->setString("Hello GD");
   m_textInput->setCallback([this](std::string const &) {
     this->updateFontPreview();
@@ -354,34 +355,34 @@ bool TextImportPopup::init() {
   m_mainLayer->addChild(m_textInput);
 
   // 2. Font Browser Card
-  auto *browserBg = CCScale9Sprite::create("square02b_001.png");
+  auto *browserBg = geode::NineSlice::create("square02b_001.png", {0, 0, 80, 80});
   browserBg->setColor({28, 18, 12});
   browserBg->setOpacity(115);
-  browserBg->setContentSize({376.f, 124.f});
-  browserBg->setPosition({cx, 188.f});
+  browserBg->setContentSize({344.f, 112.f});
+  browserBg->setPosition({cx, 156.f});
   m_mainLayer->addChild(browserBg);
 
   m_searchInput =
-      geode::TextInput::create(294.f, "Search Google Fonts...", "bigFont.fnt");
+      geode::TextInput::create(258.f, "Search Google Fonts...", "bigFont.fnt");
   m_searchInput->setCallback([this](std::string const &str) {
     this->onSearchChanged(str);
   });
-  m_searchInput->setPosition({cx - 33.f, 231.f});
+  m_searchInput->setPosition({cx - 30.f, 194.f});
   m_mainLayer->addChild(m_searchInput, 2);
 
   auto *menu = CCMenu::create();
   menu->setPosition(CCPointZero);
   m_mainLayer->addChild(menu, 5);
 
-  auto *searchBtnSpr = ButtonSprite::create("Load", 62, true, "bigFont.fnt",
-                                            "GJ_button_04.png", 26.f, 0.40f);
+  auto *searchBtnSpr = ButtonSprite::create("Load", 56, true, "bigFont.fnt",
+                                            "GJ_button_04.png", 24.f, 0.36f);
   auto *searchBtn = CCMenuItemExt::createSpriteExtra(
       searchBtnSpr, [this](CCObject *) {
         std::string q = m_searchInput ? m_searchInput->getString() : "";
         if (!q.empty())
           this->selectFont(q);
       });
-  searchBtn->setPosition({cx + 150.f, 231.f});
+  searchBtn->setPosition({cx + 136.f, 194.f});
   menu->addChild(searchBtn);
 
   m_fontMenu = CCMenu::create();
@@ -389,102 +390,102 @@ bool TextImportPopup::init() {
   m_mainLayer->addChild(m_fontMenu, 5);
 
   auto *prevSpr = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
-  prevSpr->setScale(0.42f);
+  prevSpr->setScale(0.38f);
   auto *prevBtn = CCMenuItemExt::createSpriteExtra(
       prevSpr, [this](CCObject *s) { this->onPrevPage(s); });
-  prevBtn->setPosition({cx - 62.f, 138.f});
+  prevBtn->setPosition({cx - 60.f, 113.f});
   menu->addChild(prevBtn);
 
   m_pageLabel = CCLabelBMFont::create("Page 1", "goldFont.fnt");
-  m_pageLabel->setScale(0.40f);
-  m_pageLabel->setPosition({cx, 138.f});
+  m_pageLabel->setScale(0.36f);
+  m_pageLabel->setPosition({cx, 113.f});
   m_mainLayer->addChild(m_pageLabel, 2);
 
   auto *nextSpr = CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
   nextSpr->setFlipX(true);
-  nextSpr->setScale(0.42f);
+  nextSpr->setScale(0.38f);
   auto *nextBtn = CCMenuItemExt::createSpriteExtra(
       nextSpr, [this](CCObject *s) { this->onNextPage(s); });
-  nextBtn->setPosition({cx + 62.f, 138.f});
+  nextBtn->setPosition({cx + 60.f, 113.f});
   menu->addChild(nextBtn);
 
   // 3. Live Font Previewer Card + Status Footer
-  auto *previewBg = CCScale9Sprite::create("square02b_001.png");
+  auto *previewBg = geode::NineSlice::create("square02b_001.png", {0, 0, 80, 80});
   previewBg->setColor({16, 20, 30});
   previewBg->setOpacity(225);
-  previewBg->setContentSize({376.f, 62.f});
-  previewBg->setPosition({cx, 88.f});
+  previewBg->setContentSize({344.f, 50.f});
+  previewBg->setPosition({cx, 68.f});
   m_mainLayer->addChild(previewBg);
 
-  auto *previewDivider = CCLayerColor::create({255, 255, 255, 22}, 360.f, 1.f);
-  previewDivider->setPosition({cx - 180.f, 79.f});
+  auto *previewDivider = CCLayerColor::create({255, 255, 255, 22}, 328.f, 1.f);
+  previewDivider->setPosition({cx - 164.f, 62.f});
   m_mainLayer->addChild(previewDivider, 1);
 
   m_previewHolder = CCNode::create();
-  m_previewHolder->setContentSize({360.f, 34.f});
+  m_previewHolder->setContentSize({330.f, 26.f});
   m_previewHolder->setAnchorPoint({0.5f, 0.5f});
-  m_previewHolder->setPosition({cx, 99.f});
+  m_previewHolder->setPosition({cx, 78.f});
   m_mainLayer->addChild(m_previewHolder, 2);
 
   m_statusLabel =
       CCLabelBMFont::create("Pick or search a Google Font", "chatFont.fnt");
   m_statusLabel->setAnchorPoint({0.f, 0.5f});
-  m_statusLabel->setScale(0.52f);
-  m_statusLabel->setPosition({cx - 178.f, 68.f});
+  m_statusLabel->setScale(0.46f);
+  m_statusLabel->setPosition({cx - 164.f, 52.5f});
   m_mainLayer->addChild(m_statusLabel, 2);
 
   m_defaultFontButtonSprite = ButtonSprite::create(
-      "Set Default", 82, true, "bigFont.fnt", "GJ_button_05.png", 19.f, 0.28f);
+      "Set Default", 82, true, "bigFont.fnt", "GJ_button_05.png", 18.f, 0.26f);
   m_defaultFontButton = CCMenuItemExt::createSpriteExtra(
       m_defaultFontButtonSprite,
       [this](CCObject *sender) { this->onSetDefaultFont(sender); });
-  m_defaultFontButton->setPosition({cx + 138.f, 68.f});
+  m_defaultFontButton->setPosition({cx + 120.f, 52.5f});
   m_defaultFontButton->setEnabled(false);
   m_defaultFontButton->setOpacity(100);
   menu->addChild(m_defaultFontButton);
 
   // 4. Bottom Action Row
-  auto *sizePill = CCScale9Sprite::create("square02b_001.png");
+  auto *sizePill = geode::NineSlice::create("square02b_001.png", {0, 0, 80, 80});
   sizePill->setColor({28, 18, 12});
   sizePill->setOpacity(125);
-  sizePill->setContentSize({134.f, 28.f});
-  sizePill->setPosition({cx - 121.f, 30.f});
+  sizePill->setContentSize({112.f, 22.f});
+  sizePill->setPosition({cx - 116.f, 22.f});
   m_mainLayer->addChild(sizePill);
 
   auto *lessSizeSpr =
       CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
-  lessSizeSpr->setScale(0.42f);
+  lessSizeSpr->setScale(0.36f);
   auto *lessSizeBtn = CCMenuItemExt::createSpriteExtra(
       lessSizeSpr, [this](CCObject *s) { this->onLessSize(s); });
-  lessSizeBtn->setPosition({cx - 173.f, 30.f});
+  lessSizeBtn->setPosition({cx - 160.f, 22.f});
   menu->addChild(lessSizeBtn);
 
   m_sizeLabel = CCLabelBMFont::create("Size: 60", "goldFont.fnt");
-  m_sizeLabel->setScale(0.42f);
-  m_sizeLabel->setPosition({cx - 121.f, 30.f});
+  m_sizeLabel->setScale(0.36f);
+  m_sizeLabel->setPosition({cx - 116.f, 22.f});
   m_mainLayer->addChild(m_sizeLabel, 2);
 
   auto *moreSizeSpr =
       CCSprite::createWithSpriteFrameName("GJ_arrow_02_001.png");
   moreSizeSpr->setFlipX(true);
-  moreSizeSpr->setScale(0.42f);
+  moreSizeSpr->setScale(0.36f);
   auto *moreSizeBtn = CCMenuItemExt::createSpriteExtra(
       moreSizeSpr, [this](CCObject *s) { this->onMoreSize(s); });
-  moreSizeBtn->setPosition({cx - 69.f, 30.f});
+  moreSizeBtn->setPosition({cx - 72.f, 22.f});
   menu->addChild(moreSizeBtn);
 
-  auto *bakeSpr = ButtonSprite::create("Bake Text", 110, true, "bigFont.fnt",
-                                       "GJ_button_01.png", 30.f, 0.46f);
+  auto *bakeSpr = ButtonSprite::create("Bake Text", 98, true, "bigFont.fnt",
+                                       "GJ_button_01.png", 22.f, 0.33f);
   auto *bakeBtn = CCMenuItemExt::createSpriteExtra(
       bakeSpr, [this](CCObject *s) { this->onBake(s); });
-  bakeBtn->setPosition({cx + 22.f, 30.f});
+  bakeBtn->setPosition({cx + 28.f, 22.f});
   menu->addChild(bakeBtn);
 
-  auto *cancelSpr = ButtonSprite::create("Cancel", 96, true, "bigFont.fnt",
-                                         "GJ_button_06.png", 30.f, 0.46f);
+  auto *cancelSpr = ButtonSprite::create("Cancel", 82, true, "bigFont.fnt",
+                                         "GJ_button_06.png", 22.f, 0.33f);
   auto *cancelBtn = CCMenuItemExt::createSpriteExtra(
       cancelSpr, [this](CCObject *) { this->onClose(nullptr); });
-  cancelBtn->setPosition({cx + 136.f, 30.f});
+  cancelBtn->setPosition({cx + 136.f, 22.f});
   menu->addChild(cancelBtn);
 
   m_allFamilies = kDefaultPopularFonts;
@@ -582,16 +583,16 @@ void TextImportPopup::refreshFontButtons() {
       break;
     std::string family = m_filteredFamilies[idx];
     std::string label =
-        family.size() > 19 ? family.substr(0, 17) + ".." : family;
+        family.size() > 16 ? family.substr(0, 14) + ".." : family;
     bool const selected = (family == m_selectedFamily);
     auto *spr = ButtonSprite::create(
-        label.c_str(), 174, true, "bigFont.fnt",
-        selected ? "GJ_button_01.png" : "GJ_button_05.png", 26.f, 0.34f);
+        label.c_str(), 132, true, "bigFont.fnt",
+        selected ? "GJ_button_01.png" : "GJ_button_05.png", 24.f, 0.30f);
     auto *btn = CCMenuItemExt::createSpriteExtra(
         spr, [this, family](CCObject *) { this->selectFont(family); });
     int const col = i % 2;
     int const row = i / 2;
-    btn->setPosition({cx + (col == 0 ? -91.f : 91.f), 196.f - row * 32.f});
+    btn->setPosition({cx + (col == 0 ? -70.f : 70.f), 163.f - row * 28.f});
     m_fontMenu->addChild(btn);
   }
 }
@@ -789,10 +790,12 @@ void TextImportPopup::updateFontPreview() {
     tex->autorelease();
     m_fontPreview = CCSprite::createWithTexture(tex);
     auto const cs = m_fontPreview->getContentSize();
-    float const fit = std::min(360.f / std::max(1.f, cs.width),
-                               34.f / std::max(1.f, cs.height));
+    auto const holderSize = m_previewHolder->getContentSize();
+    float const fit = std::min(holderSize.width / std::max(1.f, cs.width),
+                               holderSize.height / std::max(1.f, cs.height));
     m_fontPreview->setScale(fit);
-    m_fontPreview->setPosition({180.f, 17.f});
+    m_fontPreview->setPosition(
+        {holderSize.width * 0.5f, holderSize.height * 0.5f});
     m_previewHolder->addChild(m_fontPreview);
   } else {
     tex->release();

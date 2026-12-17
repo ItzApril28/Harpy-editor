@@ -39,6 +39,10 @@ struct VectorizeOptions {
   int targetShapes = 600;
   int maxColors = 36;
   double simplifyTolerance = 0.75;
+  // Minimum simplification epsilon, in pixels, applied to traced loops.
+  // Imports keep the default to smooth pixel staircases; the Paint Bucket
+  // lowers it so its silhouette follows the fill mask closely.
+  double simplifyFloor = 0.85;
   int maxLoops = 2048;
   int maxPoints = 120000;
 };

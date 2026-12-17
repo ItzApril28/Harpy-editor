@@ -8,7 +8,7 @@
 	},
 	"id": "itzapril28.harpy.editor",
 	"name": "Harpy Editor+",
-	"version": "v0.1.1",
+	"version": "v0.1.2",
 	"developer": "ItzApril28",
 	"description": "Draw and stamp objects, bake text, and import images, SVGs, or GIF frames as Geometry Dash objects.",
 	"tags": [
@@ -32,6 +32,9 @@
 			"resources/icons/lasso.png",
 			"resources/icons/polygon.png",
 			"resources/icons/ellipse.png",
+			"resources/icons/paint_bucket.png",
+			"resources/icons/magic_select.png",
+			"resources/icons/stabilizer.png",
 			"resources/icons/eraser.png",
 			"resources/icons/eyedropper.png",
 			"resources/icons/mirror.png",
@@ -93,6 +96,22 @@
 			"default": true,
 			"name": "Custom Brush Follow Angle",
 			"description": "Rotate stamped custom brush objects to follow the stroke direction."
+		},
+		"brush-stabilizer": {
+			"type": "float",
+			"default": 0.5,
+			"min": 0.0,
+			"max": 1.0,
+			"name": "Stroke Stabilizer",
+			"description": "Smooths freehand Brush, Lasso, and Custom Brush strokes. 0 is off, 1 is maximum smoothing. Toggle it with the Stabilizer button in the Drawing Tools tab."
+		},
+		"magic-select-tolerance": {
+			"type": "int",
+			"default": 10,
+			"min": 0,
+			"max": 100,
+			"name": "Magic Select Colour Tolerance",
+			"description": "How closely neighbouring objects must match the clicked object's colour for Magic Select to include them. 0 selects only the exact colour."
 		},
 		"gif-header": {
 			"type": "title",
@@ -172,7 +191,7 @@
 			"min": 1000,
 			"max": 24000,
 			"name": "Object Limit",
-			"description": "Maximum number of objects created per import (1,000 to 24,000)."
+			"description": "Maximum number of objects created per import or Paint Bucket fill (1,000 to 24,000)."
 		},
 		"import-smart-optimize": {
 			"type": "bool",

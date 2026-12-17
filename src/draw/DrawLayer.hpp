@@ -23,6 +23,8 @@ public:
         Ellipse,
         Eraser,
         Eyedropper,
+        PaintBucket,
+        MagicSelect,
     };
 
     static DrawLayer* create();
@@ -36,6 +38,9 @@ public:
     void setMirror(bool enabled, double mirrorX = 0.0);
     bool isMirror() const { return m_mirror; }
     double getMirrorX() const { return m_mirrorX; }
+
+    void setStabilizer(bool enabled);
+    bool isStabilizer() const { return m_stabilizer; }
 
     void setColorID(int colorID) { m_colorID = colorID; }
     int getColorID() const { return m_colorID; }
@@ -60,18 +65,26 @@ private:
     void bakeEllipse();
     void pickColorAt(Vec2 const& point);
     void eraseAt(Vec2 const& point);
+    void paintBucketAt(Vec2 const& point);
+    void magicSelectAtPoint(Vec2 const& point);
+    void magicSelectLoop(Vec2 const& fallbackPoint);
     void clearState();
     cocos2d::ccColor3B previewColor() const;
     float brushWidth() const;
+    double selectTolerance() const;
     cocos2d::CCPoint applySnapping(cocos2d::CCPoint const& point, bool hasPrevious) const;
     Vec2 mirrorPoint(Vec2 const& point) const;
+    Vec2 applyStabilizer(Vec2 const& point);
 
     cocos2d::CCDrawNode* m_preview = nullptr;
     Mode m_mode = Mode::None;
     std::vector<Vec2> m_points;
     Vec2 m_eraserPos{};
+    Vec2 m_stabilizedPoint{};
+    bool m_hasStabilizedPoint = false;
     bool m_dragging = false;
     bool m_mirror = false;
+    bool m_stabilizer = true;
     double m_mirrorX = 0.0;
     int m_colorID = 1011;
 };
