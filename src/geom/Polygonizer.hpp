@@ -36,6 +36,7 @@ struct VectorizeOptions {
   // way a hand-drawn cartoon outline looks.
   bool outlineSubject = false;
   bool smartOptimize = false;
+  bool pixelated = false;
   int targetShapes = 600;
   int maxColors = 36;
   double simplifyTolerance = 0.75;

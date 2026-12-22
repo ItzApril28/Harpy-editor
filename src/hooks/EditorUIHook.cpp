@@ -6,8 +6,10 @@
 
 #include "../draw/DrawLayer.hpp"
 #include "../gif/GifLoader.hpp"
-#include "../ui/GifImportPopup.hpp"
 #include "../ui/CustomBrushPopup.hpp"
+#include "../ui/FillObjectPopup.hpp"
+#include "../ui/GifImportPopup.hpp"
+#include "../ui/ReferencePopup.hpp"
 #include "../ui/TextImportPopup.hpp"
 
 #include <string>
@@ -27,21 +29,26 @@ struct EditorUIHook;
 static void tabVisibilityTrampoline(void *context, bool visible);
 
 struct EditorUIHook : Modify<EditorUIHook, EditorUI> {
+  struct ToolButton {
+    CCScale9Sprite *normalBg = nullptr;
+    CCScale9Sprite *activeBg = nullptr;
+  };
+
   struct Fields {
     dt::DrawLayer *drawLayer = nullptr;
-    CCScale9Sprite *brushBg = nullptr;
-    CCScale9Sprite *customBrushBg = nullptr;
-    CCScale9Sprite *lineBg = nullptr;
-    CCScale9Sprite *curveBg = nullptr;
-    CCScale9Sprite *lassoBg = nullptr;
-    CCScale9Sprite *polygonBg = nullptr;
-    CCScale9Sprite *ellipseBg = nullptr;
-    CCScale9Sprite *eraserBg = nullptr;
-    CCScale9Sprite *eyedropperBg = nullptr;
-    CCScale9Sprite *paintBucketBg = nullptr;
-    CCScale9Sprite *magicSelectBg = nullptr;
-    CCScale9Sprite *mirrorBg = nullptr;
-    CCScale9Sprite *stabilizerBg = nullptr;
+    ToolButton brushBtn;
+    ToolButton customBrushBtn;
+    ToolButton lineBtn;
+    ToolButton curveBtn;
+    ToolButton lassoBtn;
+    ToolButton polygonBtn;
+    ToolButton ellipseBtn;
+    ToolButton eraserBtn;
+    ToolButton eyedropperBtn;
+    ToolButton paintBucketBtn;
+    ToolButton magicSelectBtn;
+    ToolButton mirrorBtn;
+    ToolButton stabilizerBtn;
     CCMenuItemSpriteExtra *finishButton = nullptr;
     bool drawingTouch = false;
   };
@@ -77,11 +84,26 @@ struct EditorUIHook : Modify<EditorUIHook, EditorUI> {
 
     auto addButton = [&](char const *iconFile, char const *fallbackLabel,
                          char const *id, auto callback,
-                         CCScale9Sprite **bgOut = nullptr) {
-      auto *bg = CCScale9Sprite::create("GJ_button_01.png");
-      bg->setContentSize({34.f, 34.f});
-      if (bgOut)
-        *bgOut = bg;
+                         ToolButton *btnOut = nullptr,
+                         char const *activeAsset = "GJ_button_02.png") {
+      auto *holder = CCNode::create();
+      holder->setContentSize({34.f, 34.f});
+
+      auto *normalBg = CCScale9Sprite::create("GJ_button_01.png");
+      normalBg->setContentSize({34.f, 34.f});
+      normalBg->setPosition({17.f, 17.f});
+      holder->addChild(normalBg, 0);
+
+      CCScale9Sprite *activeBg = nullptr;
+      if (btnOut) {
+        activeBg = CCScale9Sprite::create(activeAsset);
+        activeBg->setContentSize({34.f, 34.f});
+        activeBg->setPosition({17.f, 17.f});
+        activeBg->setVisible(false);
+        holder->addChild(activeBg, 0);
+        btnOut->normalBg = normalBg;
+        btnOut->activeBg = activeBg;
+      }
 
       CCNode *icon = CCSprite::create(iconFile);
       if (icon && icon->getContentSize().width > 0.f) {
@@ -90,15 +112,15 @@ struct EditorUIHook : Modify<EditorUIHook, EditorUI> {
                             icon->getContentSize().height);
         icon->setScale(s);
         icon->setPosition({17.f, 17.f});
-        bg->addChild(icon);
+        holder->addChild(icon, 1);
       } else {
         auto *lbl = CCLabelBMFont::create(fallbackLabel, "bigFont.fnt");
         lbl->setScale(0.30f);
         lbl->setPosition({17.f, 17.f});
-        bg->addChild(lbl);
+        holder->addChild(lbl, 1);
       }
 
-      auto *button = CCMenuItemExt::createSpriteExtra(bg, callback);
+      auto *button = CCMenuItemExt::createSpriteExtra(holder, callback);
       button->setID(id);
       items->addObject(button);
       return button;
@@ -107,7 +129,7 @@ struct EditorUIHook : Modify<EditorUIHook, EditorUI> {
     addButton(
         "brush.png"_spr, "B", "drawing-tools-brush",
         [this](CCObject *) { this->toggleMode(dt::DrawLayer::Mode::Brush); },
-        &m_fields->brushBg);
+        &m_fields->brushBtn);
 
     addButton("custom_brush.png"_spr, "Obj", "drawing-tools-custom-brush",
               [this](CCObject *) {
@@ -116,67 +138,58 @@ struct EditorUIHook : Modify<EditorUIHook, EditorUI> {
                         m_fields->drawLayer->setMode(dt::DrawLayer::Mode::CustomBrush);
                       this->updateToolbar();
                     })) popup->show();
-              }, &m_fields->customBrushBg);
+              }, &m_fields->customBrushBtn);
 
     addButton(
         "line.png"_spr, "L", "drawing-tools-line",
         [this](CCObject *) { this->toggleMode(dt::DrawLayer::Mode::Line); },
-        &m_fields->lineBg);
+        &m_fields->lineBtn);
 
     addButton(
         "curve.png"_spr, "C", "drawing-tools-curve",
         [this](CCObject *) { this->toggleMode(dt::DrawLayer::Mode::Curve); },
-        &m_fields->curveBg);
+        &m_fields->curveBtn);
 
     addButton(
         "lasso.png"_spr, "Las", "drawing-tools-lasso",
         [this](CCObject *) { this->toggleMode(dt::DrawLayer::Mode::Lasso); },
-        &m_fields->lassoBg);
+        &m_fields->lassoBtn);
 
     addButton(
         "polygon.png"_spr, "P", "drawing-tools-polygon",
         [this](CCObject *) { this->toggleMode(dt::DrawLayer::Mode::Polygon); },
-        &m_fields->polygonBg);
+        &m_fields->polygonBtn);
 
     addButton(
         "ellipse.png"_spr, "O", "drawing-tools-ellipse",
         [this](CCObject *) { this->toggleMode(dt::DrawLayer::Mode::Ellipse); },
-        &m_fields->ellipseBg);
+        &m_fields->ellipseBtn);
 
     addButton(
         "paint_bucket.png"_spr, "Fill", "drawing-tools-paint-bucket",
         [this](CCObject *) {
           this->toggleMode(dt::DrawLayer::Mode::PaintBucket);
         },
-        &m_fields->paintBucketBg);
+        &m_fields->paintBucketBtn, "GJ_button_03.png");
 
     addButton(
         "eraser.png"_spr, "E", "drawing-tools-eraser",
         [this](CCObject *) { this->toggleMode(dt::DrawLayer::Mode::Eraser); },
-        &m_fields->eraserBg);
+        &m_fields->eraserBtn, "GJ_button_06.png");
 
     addButton(
         "eyedropper.png"_spr, "Pick", "drawing-tools-eyedropper",
         [this](CCObject *) {
           this->toggleMode(dt::DrawLayer::Mode::Eyedropper);
         },
-        &m_fields->eyedropperBg);
+        &m_fields->eyedropperBtn, "GJ_button_03.png");
 
     addButton(
         "magic_select.png"_spr, "Magic", "drawing-tools-magic-select",
         [this](CCObject *) {
           this->toggleMode(dt::DrawLayer::Mode::MagicSelect);
         },
-        &m_fields->magicSelectBg);
-
-    addButton(
-        "mirror.png"_spr, "Mir", "drawing-tools-mirror",
-        [this](CCObject *) { this->toggleMirror(); }, &m_fields->mirrorBg);
-
-    addButton(
-        "stabilizer.png"_spr, "Stab", "drawing-tools-stabilizer",
-        [this](CCObject *) { this->toggleStabilizer(); },
-        &m_fields->stabilizerBg);
+        &m_fields->magicSelectBtn, "GJ_button_03.png");
 
     m_fields->finishButton =
         addButton("finish.png"_spr, "OK", "drawing-tools-finish",
@@ -188,6 +201,16 @@ struct EditorUIHook : Modify<EditorUIHook, EditorUI> {
                     this->updateToolbar();
                   });
 
+    addButton(
+        "mirror.png"_spr, "Mir", "drawing-tools-mirror",
+        [this](CCObject *) { this->toggleMirror(); }, &m_fields->mirrorBtn,
+        "GJ_button_02.png");
+
+    addButton(
+        "stabilizer.png"_spr, "Stab", "drawing-tools-stabilizer",
+        [this](CCObject *) { this->toggleStabilizer(); },
+        &m_fields->stabilizerBtn, "GJ_button_02.png");
+
     addButton("text.png"_spr, "T", "drawing-tools-text", [this](CCObject *) {
       if (auto *popup = dt::TextImportPopup::create())
         popup->show();
@@ -195,6 +218,15 @@ struct EditorUIHook : Modify<EditorUIHook, EditorUI> {
 
     addButton("image.png"_spr, "Img", "drawing-tools-gif",
               [this](CCObject *) { this->openGifPicker(); });
+
+    addButton("reference.png"_spr, "Ref", "drawing-tools-reference",
+              [](CCObject *) {
+                if (auto *popup = dt::ReferencePopup::create())
+                  popup->show();
+              });
+
+    addButton("fill_object.png"_spr, "FillObj", "drawing-tools-fill-object",
+              [this](CCObject *) { this->openFillObject(); });
 
     addButton("select.png"_spr, "Sel", "drawing-tools-select-frame",
               [this](CCObject *) { this->selectFrameGroup(); });
@@ -343,6 +375,34 @@ struct EditorUIHook : Modify<EditorUIHook, EditorUI> {
     this->updateToolbar();
   }
 
+  void openFillObject() {
+    auto *editorUI = EditorUI::get();
+    if (!editorUI || !editorUI->m_selectedObjects ||
+        editorUI->m_selectedObjects->count() < 2) {
+      Notification::create("Select 2 corner objects first.",
+                           NotificationIcon::Warning)
+          ->show();
+      return;
+    }
+
+    auto *objA =
+        static_cast<GameObject *>(editorUI->m_selectedObjects->objectAtIndex(0));
+    auto *objB =
+        static_cast<GameObject *>(editorUI->m_selectedObjects->objectAtIndex(1));
+    if (!objA || !objB)
+      return;
+
+    int initialID = editorUI->m_selectedObjectIndex;
+    if (initialID <= 0) {
+      initialID = static_cast<int>(
+          Mod::get()->getSettingValue<int64_t>("custom-brush-object-id"));
+    }
+    if (auto *popup = dt::FillObjectPopup::create(
+            objA->getPosition(), objB->getPosition(), initialID)) {
+      popup->show();
+    }
+  }
+
   void updateToolbar() {
     if (!m_fields->drawLayer)
       return;
@@ -355,35 +415,29 @@ struct EditorUIHook : Modify<EditorUIHook, EditorUI> {
       m_fields->finishButton->setOpacity(canFinish ? 255 : 100);
     }
 
-    auto setHighlight = [](CCScale9Sprite *bg, bool active,
-                           ccColor3B activeColor = ccc3(120, 255, 140)) {
-      if (bg)
-        bg->setColor(active ? activeColor : ccc3(255, 255, 255));
+    auto setActive = [](ToolButton const &btn, bool active) {
+      if (btn.normalBg)
+        btn.normalBg->setVisible(!active);
+      if (btn.activeBg)
+        btn.activeBg->setVisible(active);
     };
 
-    setHighlight(m_fields->brushBg, mode == dt::DrawLayer::Mode::Brush);
-    setHighlight(m_fields->customBrushBg, mode == dt::DrawLayer::Mode::CustomBrush);
-    setHighlight(m_fields->lineBg, mode == dt::DrawLayer::Mode::Line);
-    setHighlight(m_fields->curveBg, mode == dt::DrawLayer::Mode::Curve);
-    setHighlight(m_fields->lassoBg, mode == dt::DrawLayer::Mode::Lasso);
-    setHighlight(m_fields->polygonBg, mode == dt::DrawLayer::Mode::Polygon);
-    setHighlight(m_fields->ellipseBg, mode == dt::DrawLayer::Mode::Ellipse);
-    setHighlight(m_fields->eraserBg, mode == dt::DrawLayer::Mode::Eraser,
-                 ccc3(255, 130, 130));
-    setHighlight(m_fields->eyedropperBg,
-                 mode == dt::DrawLayer::Mode::Eyedropper,
-                 ccc3(255, 230, 110));
-    setHighlight(m_fields->paintBucketBg,
-                 mode == dt::DrawLayer::Mode::PaintBucket,
-                 ccc3(255, 200, 110));
-    setHighlight(m_fields->magicSelectBg,
-                 mode == dt::DrawLayer::Mode::MagicSelect,
-                 ccc3(190, 140, 255));
-    setHighlight(m_fields->mirrorBg, m_fields->drawLayer->isMirror(),
-                 ccc3(100, 220, 255));
-    setHighlight(m_fields->stabilizerBg,
-                 m_fields->drawLayer->isStabilizer(),
-                 ccc3(100, 220, 255));
+    setActive(m_fields->brushBtn, mode == dt::DrawLayer::Mode::Brush);
+    setActive(m_fields->customBrushBtn,
+              mode == dt::DrawLayer::Mode::CustomBrush);
+    setActive(m_fields->lineBtn, mode == dt::DrawLayer::Mode::Line);
+    setActive(m_fields->curveBtn, mode == dt::DrawLayer::Mode::Curve);
+    setActive(m_fields->lassoBtn, mode == dt::DrawLayer::Mode::Lasso);
+    setActive(m_fields->polygonBtn, mode == dt::DrawLayer::Mode::Polygon);
+    setActive(m_fields->ellipseBtn, mode == dt::DrawLayer::Mode::Ellipse);
+    setActive(m_fields->eraserBtn, mode == dt::DrawLayer::Mode::Eraser);
+    setActive(m_fields->eyedropperBtn, mode == dt::DrawLayer::Mode::Eyedropper);
+    setActive(m_fields->paintBucketBtn,
+              mode == dt::DrawLayer::Mode::PaintBucket);
+    setActive(m_fields->magicSelectBtn,
+              mode == dt::DrawLayer::Mode::MagicSelect);
+    setActive(m_fields->mirrorBtn, m_fields->drawLayer->isMirror());
+    setActive(m_fields->stabilizerBtn, m_fields->drawLayer->isStabilizer());
   }
 
   cocos2d::CCPoint layerPosition(CCTouch *touch) {

@@ -166,7 +166,9 @@ geode::Result<> bakeFrameObjects(LevelEditorLayer *editorLayer,
                                  CCPoint origin, int maxObjects,
                                  CCArray *outCreated) {
   double const widthUnits = std::clamp(options.widthUnits, 30.0, 4000.0);
-  double const seamOverlap = std::clamp(options.seamOverlap, 0.0, 6.0);
+  double const seamOverlap =
+      options.pixelated ? std::min(std::clamp(options.seamOverlap, 0.0, 6.0), 0.06)
+                        : std::clamp(options.seamOverlap, 0.0, 6.0);
 
   VectorizeOptions vectorOptions;
   vectorOptions.alphaThreshold = std::clamp(options.alphaThreshold, 1, 254);
@@ -177,6 +179,7 @@ geode::Result<> bakeFrameObjects(LevelEditorLayer *editorLayer,
   vectorOptions.isolateSubject = options.isolateSubject;
   vectorOptions.fitShapes = options.fitShapes;
   vectorOptions.outlineSubject = options.outlineSubject;
+  vectorOptions.pixelated = options.pixelated;
   vectorOptions.maxColors = std::clamp(options.maxColors, 2, 64);
   vectorOptions.simplifyTolerance =
       std::clamp(options.simplifyTolerance, 0.0, 20.0);
@@ -184,6 +187,9 @@ geode::Result<> bakeFrameObjects(LevelEditorLayer *editorLayer,
   vectorOptions.maxPoints = 120000;
 
   int detail = std::clamp(options.detail, 64, 768);
+  if (options.pixelated) {
+    detail = std::min(detail, 96);
+  }
   int const effectiveMaxObjects =
       options.smartOptimize ? std::min(maxObjects, 750) : maxObjects;
   if (options.smartOptimize) {

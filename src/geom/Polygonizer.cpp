@@ -3306,7 +3306,80 @@ VectorizeResult vectorize(Image const &image, VectorizeOptions const &options) {
 
   int totalPoints = 0;
 
-  if (!options.preserveColors) {
+  if (options.pixelated) {
+    int const w = image.width;
+    int const h = image.height;
+    size_t const pixelCount = static_cast<size_t>(w) * h;
+    std::vector<int> grid(pixelCount, -1);
+    std::vector<HSVColor> paletteHsv;
+    if (options.preserveColors) {
+      paletteHsv.resize(quantized.palette.size());
+      for (size_t p = 0; p < quantized.palette.size(); ++p) {
+        paletteHsv[p] = rgbToGdHsv(quantized.palette[p].r,
+                                   quantized.palette[p].g,
+                                   quantized.palette[p].b);
+      }
+      grid = quantized.labels;
+    } else {
+      paletteHsv.push_back(HSVColor{});
+      for (size_t i = 0; i < pixelCount; ++i) {
+        if (quantized.foreground.bits[i])
+          grid[i] = 0;
+      }
+    }
+
+    // Greedy 2D rectangle merging keeps every pixel edge crisp while reducing
+    // object count significantly compared to individual 1x1 pixel squares.
+    std::vector<char> visited(pixelCount, 0);
+    for (int y = 0; y < h; ++y) {
+      for (int x = 0; x < w; ++x) {
+        size_t const startIdx = static_cast<size_t>(y) * w + x;
+        if (visited[startIdx] || grid[startIdx] < 0)
+          continue;
+        int const label = grid[startIdx];
+
+        int rw = 1;
+        while (x + rw < w) {
+          size_t const idx = static_cast<size_t>(y) * w + (x + rw);
+          if (visited[idx] || grid[idx] != label)
+            break;
+          ++rw;
+        }
+
+        int rh = 1;
+        while (y + rh < h) {
+          bool rowMatch = true;
+          for (int dx = 0; dx < rw; ++dx) {
+            size_t const idx = static_cast<size_t>(y + rh) * w + (x + dx);
+            if (visited[idx] || grid[idx] != label) {
+              rowMatch = false;
+              break;
+            }
+          }
+          if (!rowMatch)
+            break;
+          ++rh;
+        }
+
+        for (int dy = 0; dy < rh; ++dy) {
+          for (int dx = 0; dx < rw; ++dx) {
+            visited[static_cast<size_t>(y + dy) * w + (x + dx)] = 1;
+          }
+        }
+
+        Polygon rect;
+        rect.hsv = paletteHsv[static_cast<size_t>(label)];
+        rect.outer = {
+            {static_cast<double>(x), static_cast<double>(y)},
+            {static_cast<double>(x + rw), static_cast<double>(y)},
+            {static_cast<double>(x + rw), static_cast<double>(y + rh)},
+            {static_cast<double>(x), static_cast<double>(y + rh)},
+        };
+        result.polygons.push_back(std::move(rect));
+        totalPoints += 4;
+      }
+    }
+  } else if (!options.preserveColors) {
     if (!maskToPolygons(quantized.foreground, options, HSVColor{}, totalPoints,
                         result.polygons)) {
       result.error = "The frame is too detailed. Increase Simplify or import a "

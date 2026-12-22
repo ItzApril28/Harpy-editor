@@ -250,21 +250,30 @@ bool GifImportPopup::init(GifData data) {
   auto *infoBox = geode::NineSlice::create("square02b_001.png", {0, 0, 80, 80});
   infoBox->setColor({18, 12, 8});
   infoBox->setOpacity(110);
-  infoBox->setContentSize({110.0f, 50.0f});
-  infoBox->setPosition({rightColX, 139.0f});
+  infoBox->setContentSize({110.0f, 30.0f});
+  infoBox->setPosition({rightColX, 149.0f});
   m_mainLayer->addChild(infoBox, 1);
 
   m_infoLabel = CCLabelBMFont::create("", "chatFont.fnt");
-  m_infoLabel->setScale(0.46f);
+  m_infoLabel->setScale(0.44f);
   m_infoLabel->setOpacity(235);
-  m_infoLabel->setPosition({rightColX, 149.0f});
+  m_infoLabel->setPosition({rightColX, 155.0f});
   m_mainLayer->addChild(m_infoLabel, 2);
 
   m_dimensionsLabel = CCLabelBMFont::create("", "goldFont.fnt");
-  m_dimensionsLabel->setScale(0.32f);
+  m_dimensionsLabel->setScale(0.30f);
   m_dimensionsLabel->setOpacity(210);
-  m_dimensionsLabel->setPosition({rightColX, 129.0f});
+  m_dimensionsLabel->setPosition({rightColX, 142.0f});
   m_mainLayer->addChild(m_dimensionsLabel, 2);
+
+  m_pixelBtnSprite = ButtonSprite::create("Mode: Polygon", 110, true,
+                                          "bigFont.fnt", "GJ_button_05.png",
+                                          22.0f, 0.28f);
+  auto *pixelButton = CCMenuItemExt::createSpriteExtra(
+      m_pixelBtnSprite,
+      [this](CCObject *) { this->onTogglePixelated(nullptr); });
+  pixelButton->setPosition({rightColX, 122.0f});
+  menu->addChild(pixelButton);
 
   // Animation Bar Controls
   m_animateBtnSprite = ButtonSprite::create("Animate: Off", 112, true,
@@ -322,6 +331,15 @@ void GifImportPopup::onToggleColor(CCObject *) {
   if (m_colorBtnSprite) {
     m_colorBtnSprite->setString(m_preserveColors ? "HSV Color"
                                                  : "Single Color");
+  }
+  this->refreshPreview();
+}
+
+void GifImportPopup::onTogglePixelated(CCObject *) {
+  m_pixelated = !m_pixelated;
+  if (m_pixelBtnSprite) {
+    m_pixelBtnSprite->setString(m_pixelated ? "Mode: Pixelated"
+                                            : "Mode: Polygon");
   }
   this->refreshPreview();
 }
@@ -495,6 +513,7 @@ VectorizeOptions GifImportPopup::previewOptions() const {
   }
 
   options.preserveColors = m_preserveColors;
+  options.pixelated = m_pixelated;
   options.removeBackground = m_cutout;
   options.isolateSubject = m_cutout;
   options.maxLoops = 2048;
@@ -517,6 +536,9 @@ void GifImportPopup::refreshPreview() {
         static_cast<int>(mod->getSettingValue<int64_t>("import-detail")), 64,
         512);
   }
+  if (m_pixelated) {
+    previewDetail = std::min(previewDetail, 96);
+  }
   Image const base = downscale(m_gif.frames[index], previewDetail);
   Image const previewImage = previewImport(base, this->previewOptions());
 
@@ -529,7 +551,7 @@ void GifImportPopup::refreshPreview() {
              static_cast<float>(previewImage.height)));
 
   if (initialized) {
-    if (previewImage.width < 138 && previewImage.height < 138) {
+    if (m_pixelated || (previewImage.width < 138 && previewImage.height < 138)) {
       texture->setAliasTexParameters();
     }
     texture->autorelease();
@@ -621,6 +643,7 @@ void GifImportPopup::onImport(CCObject *) {
   options.removeBackground = m_cutout;
   options.isolateSubject = m_cutout;
   options.smartOptimize = m_smartOptimize;
+  options.pixelated = m_pixelated;
   if (mod->hasSetting("import-shapes")) {
     options.fitShapes = mod->getSettingValue<bool>("import-shapes");
   }

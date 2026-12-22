@@ -153,7 +153,7 @@ Vec2 DrawLayer::applyStabilizer(Vec2 const& point) {
         return point;
     }
 
-    double strength = 0.0;
+    double strength = 0.65;
     if (auto* mod = Mod::get()) {
         if (mod->hasSetting("brush-stabilizer")) {
             strength = std::clamp(
@@ -165,10 +165,17 @@ Vec2 DrawLayer::applyStabilizer(Vec2 const& point) {
         return point;
     }
 
-    // A stronger stabilizer follows the cursor more slowly, pulling the line
-    // towards the previous smoothed point instead of jumping to every tap.
-    double const follow = 1.0 - 0.90 * strength;
-    m_stabilizedPoint = m_stabilizedPoint + (point - m_stabilizedPoint) * follow;
+    // Distance-aware lazy-mouse + exponential smoothing: filters small hand
+    // jitter while following fast sweeping strokes smoothly.
+    Vec2 const delta = point - m_stabilizedPoint;
+    double const dist = delta.length();
+    double const deadzone = strength * 3.5;
+    if (dist <= deadzone) {
+        return m_stabilizedPoint;
+    }
+    double const speedBoost = std::clamp(dist / 24.0, 0.0, 0.35);
+    double const follow = std::clamp((1.0 - 0.88 * strength) + speedBoost, 0.08, 0.95);
+    m_stabilizedPoint = m_stabilizedPoint + delta * follow;
     return m_stabilizedPoint;
 }
 
@@ -500,7 +507,25 @@ void DrawLayer::bakeBrush() {
 
     m_colorID = static_cast<int>(Mod::get()->getSettingValue<int64_t>("brush-color-id"));
 
-    auto const simplified = simplifyOpen(m_points, 0.6);
+    std::vector<Vec2> stroke = m_points;
+    if (m_stabilizer && m_mode == Mode::Brush && stroke.size() >= 4) {
+        // One moving-average pass + one Chaikin corner-smoothing pass for silky strokes.
+        std::vector<Vec2> avg = stroke;
+        for (size_t i = 1; i + 1 < stroke.size(); ++i) {
+            avg[i] = stroke[i - 1] * 0.2 + stroke[i] * 0.6 + stroke[i + 1] * 0.2;
+        }
+        std::vector<Vec2> chaikin;
+        chaikin.reserve(avg.size() * 2);
+        chaikin.push_back(avg.front());
+        for (size_t i = 0; i + 1 < avg.size(); ++i) {
+            chaikin.push_back(avg[i] * 0.75 + avg[i + 1] * 0.25);
+            chaikin.push_back(avg[i] * 0.25 + avg[i + 1] * 0.75);
+        }
+        chaikin.push_back(avg.back());
+        stroke = std::move(chaikin);
+    }
+
+    auto const simplified = simplifyOpen(stroke, (m_mode == Mode::Brush) ? 0.35 : 0.6);
     if (simplified.size() < 2) {
         this->clearState();
         return;

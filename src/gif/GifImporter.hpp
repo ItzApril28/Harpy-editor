@@ -26,6 +26,7 @@ struct GifImportOptions {
   bool outlineSubject = false;
   // Automatically tune detail/simplification/colours to fit 450-750 triangles.
   bool smartOptimize = false;
+  bool pixelated = false;
   int maxColors = 36;
   // Longest side of the image the contours are traced at, in pixels. Higher
   // keeps more detail but bakes more objects.

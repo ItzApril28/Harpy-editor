@@ -21,6 +21,7 @@ private:
   void onPrevious(CCObject *sender);
   void onNext(CCObject *sender);
   void onToggleColor(CCObject *sender);
+  void onTogglePixelated(CCObject *sender);
   void onToggleCutout(CCObject *sender);
   void onEditMask(CCObject *sender);
   void onLessTolerance(CCObject *sender);
@@ -37,6 +38,7 @@ private:
   GifData m_gif;
   std::size_t m_frameIndex = 0;
   bool m_preserveColors = true;
+  bool m_pixelated = false;
   bool m_cutout = false;
   bool m_animate = false;
   int m_animateFrames = 12;
@@ -55,6 +57,7 @@ private:
   cocos2d::CCLabelBMFont *m_widthLabel = nullptr;
   cocos2d::CCNode *m_previewHolder = nullptr;
   ButtonSprite *m_colorBtnSprite = nullptr;
+  ButtonSprite *m_pixelBtnSprite = nullptr;
   ButtonSprite *m_cutoutBtnSprite = nullptr;
   ButtonSprite *m_limitBtnSprite = nullptr;
   ButtonSprite *m_animateBtnSprite = nullptr;

@@ -8,7 +8,7 @@
 	},
 	"id": "itzapril28.harpy.editor",
 	"name": "Harpy Editor+",
-	"version": "v0.1.2",
+	"version": "v0.1.3",
 	"developer": "ItzApril28",
 	"description": "Draw and stamp objects, bake text, and import images, SVGs, or GIF frames as Geometry Dash objects.",
 	"tags": [
@@ -39,6 +39,8 @@
 			"resources/icons/eyedropper.png",
 			"resources/icons/mirror.png",
 			"resources/icons/text.png",
+			"resources/icons/reference.png",
+			"resources/icons/fill_object.png",
 			"resources/icons/finish.png",
 			"resources/icons/image.png",
 			"resources/icons/select.png",
