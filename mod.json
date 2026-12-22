@@ -16,6 +16,9 @@
 		"utility",
 		"enhancement"
 	],
+	"links": {
+		"source": "https://github.com/ItzApril28/Harpy-editor"
+	},
 	"dependencies": {
 		"alphalaneous.editortab_api": {
 			"required": true,
